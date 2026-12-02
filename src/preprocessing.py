@@ -48,32 +48,25 @@ def denormalize_test_image(img_tensor: torch.Tensor, shape_original) -> torch.Te
 
 
 class PadToMultiple(transforms.Pad):
+    """Pad à droite et en bas jusqu'au multiple de m suivant."""
     def __init__(self, m=8, fill=0, padding_mode="reflect"):
         super().__init__(padding=0, fill=fill, padding_mode=padding_mode)
         self.m = m
 
     def forward(self, img):
-        """
-        Args:
-            img (PIL Image or Tensor): Image to be padded.
-
-        Returns:
-            PIL Image or Tensor: Padded image.
-        """
         h, w = img.shape[-2], img.shape[-1]
 
-        if h % self.m != 0: 
+        if h % self.m != 0:
             pad_h = self.m - (h % self.m)   # combien de px à rajouter pour que ce soit un multiple de m
-        else: 
+        else:
             pad_h = 0                       # si multiple de 8 alors ne pas rajouter de padding inutile
 
-        if w % self.m != 0: 
+        if w % self.m != 0:
             pad_w = self.m - (w % self.m)
-        else: 
+        else:
             pad_w = 0
 
-        # (left, top, right and bottom) according to the doc
-        self.padding = (0, 0, pad_w, pad_h)
+        self.padding = (0, 0, pad_w, pad_h)   # (gauche, haut, droite, bas)
         return F.pad(img, self.padding, self.fill, self.padding_mode)
 
 
@@ -83,23 +76,15 @@ class MyDataset(Dataset):
         self.image_paths = image_paths
         self.n_aug = n_aug
         self.split = split
-        self.click_user = click_user  # clics de l'utilisateur [(y, x), ...] (inférence)
-        self.n_clicks = n_clicks      # test : nombre de clics simulés (métriques)
-        self.p_geom = p_geom          # train / valid : paramètre de la loi géométrique
+        self.click_user = click_user  # inférence : clics de l'utilisateur [(y, x), ...]
+        self.n_clicks = n_clicks      # test : nombre de clics auto
+        self.p_geom = p_geom          # train / valid : paramètre de la géométrique
 
-        # NOTE: à revoir valeurs
-
+        # L [0,100] -> [-1,1], ab -> ~[-1,1]
         normalize = transforms.Normalize(
                 mean=(50.0, 0.0, 0.0),
                 std=(50.0, 110.0, 110.0),
                 )
-
-        """
-        Normalize fait (x - mean) / std sur chaque canal :
-        L  = (lab[0:1] - 50) / 50    # [0,100] -> [-1,1]   (= lab/50 - 1)
-        ab = (lab[1:3] - 0) / 110    # ~[-1,1], 0 reste 0
-        mask unchanged
-        """
 
         if split == "train":
             self.base_transform = transforms.Compose([
@@ -108,13 +93,13 @@ class MyDataset(Dataset):
                 normalize,
                 ])
 
-
+            # crop plus grand, rotation, puis crop centré pour retirer les coins noirs
             self.aug_transform = transforms.Compose([
                 transforms.Resize(RESIZE),
-                transforms.RandomCrop(SIZE_CROP_ROT),       # prend un crop plus grand exprès
+                transforms.RandomCrop(SIZE_CROP_ROT),
                 transforms.RandomHorizontalFlip(),
-                transforms.RandomRotation(15, interpolation=InterpolationMode.BILINEAR), # la rotation va faire des triangles noirs
-                transforms.CenterCrop(SIZE_CROP),           # prendre le crop centré sans les traingles noirs
+                transforms.RandomRotation(15, interpolation=InterpolationMode.BILINEAR),
+                transforms.CenterCrop(SIZE_CROP),
                 normalize,
                 ])
 
@@ -124,13 +109,13 @@ class MyDataset(Dataset):
                 transforms.CenterCrop(SIZE_CROP),
                 normalize,
                 ])
-            
+
             self.aug_transform = None
 
         else:
             self.base_transform = transforms.Compose([
                 transforms.Resize(RESIZE),
-                PadToMultiple(16),      # 16 = 2^4 : le UNet divise H et W par 2 à chacun de ses 4 MaxPool
+                PadToMultiple(16),      # 2^4 : 4 MaxPool dans le UNet
                 normalize,
                 ])
 
@@ -151,67 +136,42 @@ class MyDataset(Dataset):
         img_LAB = torch.from_numpy(img_LAB).permute(2, 0, 1)   # (3, H, W)
         H0, W0 = img_LAB.shape[-2:]                             # taille avant Resize
 
-
         transform = self.aug_transform if (is_aug and self.split == "train") else self.base_transform
         img_LAB = transform(img_LAB)
 
-        img_L = img_LAB[0:1] # GRIS / INPUT
-        img_A = img_LAB[1:2] # GROUND TRUTH
-        img_B = img_LAB[2:3] # GROUND TRUTH
-
-        """
-        Clics simulés, adapté de Zhang et al. 2017 (arXiv 1705.02999) :
-        - nombre de clics ~ géométrique(p), 0 inclus. Zhang: p = 1/8, soit ~7 clics par image entière.
-          Nous tirons par crop 256x256 et une image fait ~10 crops: p = 1/8 donnerait ~70 clics par image
-          contre ~10 pour un vrai utilisateur. On prend p = 1/4 (~3 par crop) pour couvrir la plage de test.
-        - position uniforme dans le crop (la gaussienne centrée de Zhang suppose l'image entière).
-        - chaque clic = carré 7x7 rempli de la couleur ab moyenne du carré, masque = 1 dessus
-          (identique à make_hints à l'inférence).
-
-        Avant: La log-uniforme tirait une densité de pixels isolés entre 0,01 %
-        et 1 %, soit au moins ~6 pixels par crop 256², et jamais 0. Elle ne
-        couvrait donc ni le cas réel (~1 clic par crop -- soit en ~10 clic sur 
-        l'image entière, et beaucoup de zones sans clic), ni la colorisation sans
-        indice. La géométrique tire directement un nombre de clics, 0 inclus,
-        avec beaucoup de cas à peu de clics, ce qui correspond à un vrai
-        utilisateur.
-        """
+        img_L = img_LAB[0:1] # entrée
+        img_A = img_LAB[1:2] # vérité
+        img_B = img_LAB[2:3] # vérité
 
         ab = torch.cat([img_A, img_B], dim=0)
         _, H, W = img_L.shape
 
+        # clics à l'inférence / test
         if self.click_user is not None or self.split == "test":
-            # clics de l'utilisateur ou auto : en coordonnées de l'image d'origine
-            # ==> on les ramène dans l'image redimensionnée par Resize(RESIZE)
+            # clics en coordonnées de l'image d'origine -> image redimensionnée
             points = self.click_user if self.click_user is not None \
                 else auto_clicks(self.image_paths[real_index], n=self.n_clicks)
             h_r, w_r = resized_shape(H0, W0)
             points = [(min(int(y * h_r / H0), h_r - 1), min(int(x * w_r / W0), w_r - 1))
                       for y, x in points]
+
+        # clics dans le train / validation
         else:
-            # train : nouveaux clics à chaque fois & valid : graine fixe => val loss comparable
+            # Clics simulés (Zhang 2017), position uniforme dans le crop, jamais 0 clic.
+            # train : 1 crop sur 2 dense (n log-uniforme dans [5, 50[) pour apprendre à recopier
+            #         les clics le long des contours, sinon réaliste.
+            # valid : toujours réaliste (géométrique), graine fixe => val loss comparable.
             g = None if self.split == "train" else torch.Generator().manual_seed(index)
-
-            """
-            tire n ~ géométrique(p) : P(n = k) = (1 - p)^k * p, k = 0, 1, 2, ...
-            (= nb de "face" avant le 1er "pile" d'une pièce qui fait pile avec proba p)
-
-            on veut n >= k  <=>  1 - u <= (1 - p)^k   ( v = 1-u et P(v ≤ x) = x car v uniforme )
-            d'où P(1 - u <= (1-p)^k) = (1-p)^k = P(n >= k), la bonne loi
-            on passe au log :  log(1 - u) <= k * log(1 - p)
-                           <=> k <= log(1 - u) / log(1 - p)   (log(1 - p) < 0 : le sens s'inverse)
-            n = plus grand entier k qui vérifie ça = partie entière de log(1 - u) / log(1 - p)
-            1 - u plutôt que u : u peut valoir 0 et log(0) = -inf
-            (torch.distributions n'accepte pas de générateur => valid non reproductible)
-            """
-            u = torch.rand(1, generator=g).item()
-            n = int(math.log(1 - u) / math.log(1 - self.p_geom))
+            u = torch.rand(2, generator=g)
+            if self.split == "train" and u[0] < 0.5:
+                n = int(5 * 10 ** u[1].item())
+            else:
+                # n = 1 + géom(p) par inversion : P(n - 1 >= k) = (1-p)^k ; 1 - u car u peut valoir 0
+                n = 1 + int(math.log(1 - u[1].item()) / math.log(1 - self.p_geom))
             idx = torch.randperm(H * W, generator=g)[:n]
             points = torch.stack([idx // W, idx % W], dim=1).tolist()
 
-        ab_hint, masque = make_hints(ab, points)
-
+        ab_hint, masque = make_hints(ab, points)   # carrés 7x7 de couleur moyenne + masque
         x = torch.cat([img_L, ab_hint, masque], dim=0)
 
         return x, torch.cat([img_A, img_B], dim=0)
-

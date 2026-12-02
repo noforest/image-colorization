@@ -70,6 +70,7 @@ Il faut augmenter le champ réceptif:
    maxpool en plus (en cours, donne de meilleurs résultats), sinon convs dilatées
    ou branche globale dans le bottleneck\
 
+--- 
 
 ## TODO clément
 1. [ ] test sur train (but: faire overfitter pour voir si ça marche)
@@ -79,6 +80,39 @@ Il faut augmenter le champ réceptif:
 5. [ ] voir si ça marche mieux si on normalise pas les canaux ab
 6. [ ] tout mettre à 256 mais on le fait deja sous le capot
 
+### Le modèle ignore les clics (`model20261202-1126.pt`)
+Constat : sur des images du train, la sortie est presque la même avec ou sans clics.
+Même à l'endroit d'un clic vert (herbe de 0023), il met du brun. Les couleurs sont
+2× moins saturées que la vérité (effet sépia).
+
+Pourquoi : à l'entraînement, 25 % des crops n'ont aucun clic, et la plupart en ont
+1 ou 2 (un patch 7×7 = 0,07 % du crop). L'erreur se fait donc presque partout loin
+de tout clic : le réseau a appris à coloriser seul, sans regarder les clics. Comme
+il hésite sur les couleurs, la L1 le pousse vers une couleur moyenne, terne.
+La v1 avait toujours entre 6 et 655 pixels de couleur par crop : la solution la plus
+simple pour elle était de les recopier en suivant les contours, d'où des bords nets.
+
+Pourquoi le resize n'a rien changé : il sert à propager un clic plus loin (le
+champ réceptif couvre plus d'image). Mais le réseau ne se sert pas des clics, donc il
+n'y a rien à propager. En plus, 678 → 512 ne réduit l'image que de 25 % : le gain
+de champ réceptif est faible.
+
+« Image du train » ≠ overfit : le réseau n'a vu que des crops 256 aléatoires avec
+d'autres clics, jamais l'image entière, et l'entraînement s'est arrêté à l'epoch 14.
+
+7. [x] Clics à l'entraînement, tirés par crop : 50 % dense (n log-uniforme dans [5, 50[),
+   50 % `n = 1 + géom(1/4)` (jamais 0), carrés 7×7. Valid : toujours `1 + géom`.
+   [ ] puis fine-tune avec peu de clics si besoin → l'obliger d'abord à utiliser les clics
+7. [ ] faire une version full log uniforme PUIS full `n = (1 +) geometrique(1/4)`
+8. [ ] Patience ~10 + `ReduceLROnPlateau` (ou early stopping sur LPIPS) → la val L1
+   s'améliore en rendant l'image plus terne, donc elle arrête l'entraînement trop tôt
+9. [ ] Vrai test d'overfit (cf. 1.) : 1 à 5 images entières, sans augmentation, clics fixes,
+   sans early stopping → s'il ne les reproduit pas, c'est un bug et non l'entraînement
+10. [ ] Vérifier : la sortie doit changer nettement avec les clics, et la couleur
+    cliquée doit être recopiée à l'endroit du clic
+11. [ ] Ensuite seulement, réévaluer le resize (une fois que les clics sont utilisés)
+
+- **lire plus_de_details.md**
 
 
 

@@ -52,6 +52,7 @@ class UNet(nn.Module):
         self.upconv2 = UpConv(256, 128)
         self.upconv1 = UpConv(128, 64)
 
+
         self.out = nn.Conv2d(64, out_channels=2, kernel_size=1) # nb de classes = 2 ==> couleurs a, b
         self.activation = Tanh()
 
@@ -73,7 +74,7 @@ class UNet(nn.Module):
 
 
 
-    def fit(self, device="cuda" if torch.cuda.is_available() else "cpu", patience=3):
+    def fit(self, device="cuda" if torch.cuda.is_available() else "cpu", patience=10):
         LEARNING_RATE = 3e-4
         BATCH_SIZE = 16
         EPOCHS = 50
@@ -93,13 +94,13 @@ class UNet(nn.Module):
         valid_dataset = MyDataset(valid_paths, split="valid", n_aug=0)
 
         train_dataloader = DataLoader(dataset=train_dataset,
-                                      batch_size=BATCH_SIZE,
-                                      num_workers=4,
-                                      shuffle=True)
+                                    batch_size=BATCH_SIZE,
+                                    num_workers=4,
+                                    shuffle=True)
         valid_dataloader = DataLoader(dataset=valid_dataset,
-                                     batch_size=BATCH_SIZE,
-                                     num_workers=4,
-                                     shuffle=False)
+                                    batch_size=BATCH_SIZE,
+                                    num_workers=4,
+                                    shuffle=False)
 
         optimizer = optim.AdamW(self.parameters(), lr=LEARNING_RATE)
         criterion = nn.L1Loss()
@@ -130,7 +131,6 @@ class UNet(nn.Module):
 
                 loss.backward()
                 optimizer.step()
-
             train_loss = train_running_loss / (idx + 1)
 
             psnr.reset()
@@ -182,7 +182,7 @@ class UNet(nn.Module):
                     break
 
         self.load_state_dict(best_state)
-        
+
         timestamp = datetime.now().strftime("%Y%m%d-%H%M")
         torch.save(self.state_dict(), MODEL_SAVE_PATH / f"model{timestamp}.pt")
 
@@ -239,4 +239,3 @@ class UNet(nn.Module):
         print("-"*30)
 
         return results
-
