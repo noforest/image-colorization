@@ -48,18 +48,40 @@ et à l'inférence.
 Pour y remédier : simuler de vrais clics à l'entraînement (peu de patchs de
 couleur moyenne) et agrandir le champ réceptif (cf. TODO, étapes 2 et 3).
 
+--> même après les 3 points du todo si dessous: le prb persiste.
+Il faut augmenter le champ réceptif:
+- réduire l'image en entrée --> RESIZE = 512.
+    - en entrée on a la taille de l'image par défaut
+    - caché dans le modèle en preprocessing, on resize à 512
+    - on "dénormalize" en resizant et interpolant l'image pour retrouver la taille originale.
+    (- on preprend le L_origin pour avoir de gris moins flou -- originale)
+- mettre un 5eme niveau sert à rien car champ réceptif > à taille du crop donc on  va apprendre des pixels blank.
+
 ## TODO (dans l'ordre)
 
-1. [ ] **Métriques** PSNR / SSIM / LPIPS selon le nombre de clics : pour
+1. [x] **Métriques** PSNR / SSIM / LPIPS selon le nombre de clics : pour
    comparer chaque changement qui suit
-2. [ ] **Simuler des clics à l'entraînement** au lieu d'une densité de pixels :
+2. [x] **Simuler des clics à l'entraînement** au lieu d'une densité de pixels :
    nombre de clics géométrique (p=1/8, 0 inclus), patchs de 1×1 à 9×9 de couleur
    moyenne (Zhang 2017). Aujourd'hui le modèle voit 6 à 655 pixels isolés par
    crop, alors que 10 clics sur 678×1020 ≈ 1 patch 7×7 par crop : jamais vu, d'où
    la couleur qui reste autour du point
-3. [ ] **Agrandir le champ réceptif** (~100 px aujourd'hui) : 4ᵉ niveau /
+3. [x] **Agrandir le champ réceptif** (~100 px aujourd'hui) : 4ᵉ niveau /
    maxpool en plus (en cours, donne de meilleurs résultats), sinon convs dilatées
    ou branche globale dans le bottleneck\
+
+
+## TODO clément
+1. [ ] test sur train (but: faire overfitter pour voir si ça marche)
+2. [x] varier le nombre de points en train (loi géométrique)
+3. [ ] tester sur un dataset plus grand (ImageNet ? -- 10k images)
+4. [ ] tester d'autres loss
+5. [ ] voir si ça marche mieux si on normalise pas les canaux ab
+6. [ ] tout mettre à 256 mais on le fait deja sous le capot
+
+
+
+
 **Tout ce qui est en dessous est optionnel je pense :**
 4. [ ] *(seulement si besoin)* Remplacer BatchNorm par GroupNorm : utile
    uniquement si le nombre de clics au test sort de la plage vue à
@@ -153,35 +175,4 @@ Les val loss ne sont pas comparables entre elles (indices simulés différents).
 - [ ] si encore terne, classification sur ab quantifié + rééquilibrage + annealed mean (Zhang 2016) : force le modèle à choisir une couleur au lieu de moyenner
 - [ ] en dernier recours, perte adversariale type ChromaGAN (cf. `refs/`) : couleurs plus réalistes mais entraînement plus lourd
 
-## UPDATE UpConv
-
-Pad de `x1` après l'upsampling pour combler l'écart de taille avec `x2` (skip connection).
-
-```python
-class UpConv(nn.Module):
-    def __init__(self, in_channels, out_channels):
-        super().__init__()
-        self.up = nn.ConvTranspose2d(in_channels, in_channels//2, kernel_size=2, stride=2)
-        self.conv = DoubleConv(in_channels, out_channels)
-
-    def forward(self, x1, x2):
-        x1 = self.up(x1)
-        diffY = x2.size()[2] - x1.size()[2]
-        diffX = x2.size()[3] - x1.size()[3]
-
-        x1 = F.pad(x1, [diffX // 2, diffX - diffX // 2, diffY // 2, diffY - diffY // 2])
-
-        x = torch.cat([x1, x2], 1) # NOTE : /!\ on colle la conv du down par la droite, vaut-il mieux que ce soit par la gauche ??
-        return self.conv(x)
-```
-
-
-
-
-Le principe
-
-1. Découper l'image en superpixels avec skimage.segmentation.slic. On obtient quelques centaines de petites zones de couleur homogène.
-2. Construire le RAG avec rag_mean_color : chaque superpixel devient un nœud, deux superpixels voisins sont reliés par une arête, et le poids de l'arête est la différence entre leurs couleurs moyennes.
-3. Fusionner les régions semblables, avec cut_threshold (on coupe les arêtes au-dessus d'un seuil) ou merge_hierarchical. On obtient quelques grandes régions de couleur homogène.
-4. Placer un clic par région, avec la couleur (a, b) moyenne du patch autour du point.
 

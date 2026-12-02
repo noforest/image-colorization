@@ -13,8 +13,16 @@ from utils import ROOT_DIR
 DATA_DIR = ROOT_DIR / "data"
 C_TRAIN_PATH_IMAGES = DATA_DIR / "colored" / "train"
 C_TEST_PATH_IMAGES = DATA_DIR / "colored" / "test"
+RESIZE = 512
 SIZE_CROP = 256
 SIZE_CROP_ROT = 320
+
+def resized_shape(h, w, size=RESIZE):
+    """Taille (H, W) produite par transforms.Resize(size) : le petit côté passe à size."""
+    if h <= w:
+        return size, int(size * w / h)
+    return int(size * h / w), size
+
 
 def denormalize_test_image(img_tensor: torch.Tensor, shape_original) -> torch.Tensor:
 
@@ -22,14 +30,16 @@ def denormalize_test_image(img_tensor: torch.Tensor, shape_original) -> torch.Te
     L  = (lab[0:1] + 1.0) * 50.0  # [0,100] <- [-1,1]
     ab = lab[1:3] * 110.0
 
-    - img_tensor est, au départ, "arrondie" au multiple de 16 supérieur ==> on va crop ce
-    qui a été "arrondie/ajouté" par PadToMultiple(16)
+    - img_tensor a été redimensionnée par Resize(RESIZE) puis "arrondie" au multiple de 16
+    supérieur par PadToMultiple(16) ==> on enlève le padding puis on remet à la taille d'origine
     - shape_original est tirée d'un NDArray donc de la forme (H, W, ..)
     """
 
-    h, w = img_tensor.shape[-2], img_tensor.shape[-1]   # shape de l'image selon un multiple m
-    pad_h, pad_w = h - shape_original[0], w - shape_original[1]
-    img_tensor = F.crop(img_tensor, 0, 0, h-pad_h, w-pad_w)
+    h_r, w_r = resized_shape(shape_original[0], shape_original[1])
+    img_tensor = img_tensor[..., :h_r, :w_r]            # enlève le padding de PadToMultiple
+    img_tensor = torch.nn.functional.interpolate(        # annule le Resize
+        img_tensor.unsqueeze(0), size=tuple(shape_original[:2]),
+        mode="bilinear", align_corners=False).squeeze(0)
 
     img_L = (img_tensor[0:1] + 1.0) * 50.0
     img_ab = img_tensor[1:3] * 110.0
@@ -93,12 +103,14 @@ class MyDataset(Dataset):
 
         if split == "train":
             self.base_transform = transforms.Compose([
+                transforms.Resize(RESIZE),
                 transforms.RandomCrop(SIZE_CROP),
                 normalize,
                 ])
 
 
             self.aug_transform = transforms.Compose([
+                transforms.Resize(RESIZE),
                 transforms.RandomCrop(SIZE_CROP_ROT),       # prend un crop plus grand exprès
                 transforms.RandomHorizontalFlip(),
                 transforms.RandomRotation(15, interpolation=InterpolationMode.BILINEAR), # la rotation va faire des triangles noirs
@@ -108,6 +120,7 @@ class MyDataset(Dataset):
 
         elif split == "valid":
             self.base_transform = transforms.Compose([
+                transforms.Resize(RESIZE),
                 transforms.CenterCrop(SIZE_CROP),
                 normalize,
                 ])
@@ -116,6 +129,7 @@ class MyDataset(Dataset):
 
         else:
             self.base_transform = transforms.Compose([
+                transforms.Resize(RESIZE),
                 PadToMultiple(16),      # 16 = 2^4 : le UNet divise H et W par 2 à chacun de ses 4 MaxPool
                 normalize,
                 ])
@@ -135,6 +149,7 @@ class MyDataset(Dataset):
         img = io.imread(self.image_paths[real_index])
         img_LAB = color.rgb2lab(img).astype(np.float32)
         img_LAB = torch.from_numpy(img_LAB).permute(2, 0, 1)   # (3, H, W)
+        H0, W0 = img_LAB.shape[-2:]                             # taille avant Resize
 
 
         transform = self.aug_transform if (is_aug and self.split == "train") else self.base_transform
@@ -165,10 +180,14 @@ class MyDataset(Dataset):
         ab = torch.cat([img_A, img_B], dim=0)
         _, H, W = img_L.shape
 
-        if self.click_user is not None:              # clics de l'utilisateur
-            points = self.click_user
-        elif self.split == "test":
-            points = auto_clicks(self.image_paths[real_index], n=self.n_clicks)
+        if self.click_user is not None or self.split == "test":
+            # clics de l'utilisateur ou auto : en coordonnées de l'image d'origine
+            # ==> on les ramène dans l'image redimensionnée par Resize(RESIZE)
+            points = self.click_user if self.click_user is not None \
+                else auto_clicks(self.image_paths[real_index], n=self.n_clicks)
+            h_r, w_r = resized_shape(H0, W0)
+            points = [(min(int(y * h_r / H0), h_r - 1), min(int(x * w_r / W0), w_r - 1))
+                      for y, x in points]
         else:
             # train : nouveaux clics à chaque fois & valid : graine fixe => val loss comparable
             g = None if self.split == "train" else torch.Generator().manual_seed(index)

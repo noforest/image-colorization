@@ -78,6 +78,7 @@ class UNet(nn.Module):
         LEARNING_RATE = 3e-4
         BATCH_SIZE = 16
         EPOCHS = 50
+        # EPOCHS = 3
         MODEL_SAVE_PATH.mkdir(exist_ok=True)
 
         train_paths = np.asarray(sorted(C_TRAIN_PATH_IMAGES.iterdir()))
