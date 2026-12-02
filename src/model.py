@@ -52,6 +52,7 @@ class UNet(nn.Module):
         self.upconv2 = UpConv(256, 128)
         self.upconv1 = UpConv(128, 64)
 
+
         self.out = nn.Conv2d(64, out_channels=2, kernel_size=1) # nb de classes = 2 ==> couleurs a, b
         self.activation = Tanh()
 
@@ -182,7 +183,7 @@ class UNet(nn.Module):
                     break
 
         self.load_state_dict(best_state)
-        
+
         timestamp = datetime.now().strftime("%Y%m%d-%H%M")
         torch.save(self.state_dict(), MODEL_SAVE_PATH / f"model{timestamp}.pt")
 
@@ -239,4 +240,3 @@ class UNet(nn.Module):
         print("-"*30)
 
         return results
-
