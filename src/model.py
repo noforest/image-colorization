@@ -73,7 +73,7 @@ class UNet(nn.Module):
 
 
 
-    def fit(self, device="cuda" if torch.cuda.is_available() else "cpu", patience=3):
+    def fit(self, device="cuda" if torch.cuda.is_available() else "cpu", patience=10):
         LEARNING_RATE = 3e-4
         BATCH_SIZE = 16
         EPOCHS = 50
