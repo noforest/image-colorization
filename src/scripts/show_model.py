@@ -2,7 +2,8 @@ import os
 from preprocessing import MyDataset, denormalize_test_image
 from scripts.to_lab import convert_to_rgb
 import torch
-from skimage import io
+from skimage import io, color
+import numpy as np
 import matplotlib.pyplot as plt
 from matplotlib.ticker import MaxNLocator
 import torchvision.transforms.functional as F
@@ -12,6 +13,7 @@ from utils import add_copy_button
 def show_image(model, image_path, device, test=False, show_hints=False):
 
     img_rgb = io.imread(image_path)
+    L_orig = color.rgb2lab(img_rgb[..., :3])[..., 0:1].astype(np.float32)   # L pleine résolution (le Resize floute L)
 
     # 1. Construction entrée sur cpu    (/!\ on peut pas convertir en numpy quand tenseur sur GPU)
 
@@ -24,6 +26,7 @@ def show_image(model, image_path, device, test=False, show_hints=False):
     img_L = x[0:1]                      # à garder pour le concat plus tard
     x_wo_mask = x[:-1]
     x_wo_mask = denormalize_test_image(x_wo_mask, img_rgb.shape).permute(1, 2, 0).numpy() # on permute car dans numpy ça doit être de la forme (H, W, channel_axis)
+    x_wo_mask[..., 0:1] = L_orig
     x_wo_mask_rgb = convert_to_rgb(x_wo_mask)
 
     # 2. Puis envoie de l'entrée sur GPU
@@ -36,6 +39,7 @@ def show_image(model, image_path, device, test=False, show_hints=False):
     # 3. Concat 2 tenseurs sur CPU + GPU ==> tout mettre sur CPU
     img_pred = torch.cat([img_L, y_hat.cpu()], dim=0)
     img_pred = denormalize_test_image(img_pred, img_rgb.shape).permute(1, 2, 0).numpy()
+    img_pred[..., 0:1] = L_orig
     img_pred_rgb = convert_to_rgb(img_pred)
 
     # 4. Tracer les 3 figures
