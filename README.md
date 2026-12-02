@@ -103,6 +103,7 @@ d'autres clics, jamais l'image entière, et l'entraînement s'est arrêté à l'
 7. [x] Clics à l'entraînement, tirés par crop : 50 % dense (n log-uniforme dans [5, 50[),
    50 % `n = 1 + géom(1/4)` (jamais 0), carrés 7×7. Valid : toujours `1 + géom`.
    [ ] puis fine-tune avec peu de clics si besoin → l'obliger d'abord à utiliser les clics
+7. [ ] faire une version full log uniforme PUIS full `n = (1 +) geometrique(1/4)`
 8. [ ] Patience ~10 + `ReduceLROnPlateau` (ou early stopping sur LPIPS) → la val L1
    s'améliore en rendant l'image plus terne, donc elle arrête l'entraînement trop tôt
 9. [ ] Vrai test d'overfit (cf. 1.) : 1 à 5 images entières, sans augmentation, clics fixes,
