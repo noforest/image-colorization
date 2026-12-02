@@ -90,17 +90,22 @@ class UNet(nn.Module):
         valid_paths = train_paths[idx_shuffle][eighty:]
         train_paths = train_paths[idx_shuffle][:eighty]
 
-        train_dataset = MyDataset(train_paths, split="train", n_aug=1, p_geom=1/4)
+        train_dataset_geometric = MyDataset(train_paths, split="train", n_aug=1, p_geom=1/4)
+        train_dataset_log_normal = MyDataset(train_paths, split="train", n_aug=1, log_normal=True)
         valid_dataset = MyDataset(valid_paths, split="valid", n_aug=0)
 
-        train_dataloader = DataLoader(dataset=train_dataset,
-                                      batch_size=BATCH_SIZE,
-                                      num_workers=4,
-                                      shuffle=True)
+        train_dataloader_geometric = DataLoader(dataset=train_dataset_geometric,
+                                    batch_size=BATCH_SIZE,
+                                    num_workers=4,
+                                    shuffle=True)
+        train_dataloader_log_uniform = DataLoader(dataset=train_dataset_log_normal,
+                                    batch_size=BATCH_SIZE,
+                                    num_workers=4,
+                                    shuffle=True)
         valid_dataloader = DataLoader(dataset=valid_dataset,
-                                     batch_size=BATCH_SIZE,
-                                     num_workers=4,
-                                     shuffle=False)
+                                    batch_size=BATCH_SIZE,
+                                    num_workers=4,
+                                    shuffle=False)
 
         optimizer = optim.AdamW(self.parameters(), lr=LEARNING_RATE)
         criterion = nn.L1Loss()
@@ -119,7 +124,15 @@ class UNet(nn.Module):
             self.train()
             train_running_loss = 0
 
-            for idx, (image, labels) in enumerate(tqdm(train_dataloader)):
+            # we use different types of train_datalaoder types for with probability 0.5
+            # dense training with log uniform point
+            # or sparce realistic training with nclicks
+            if torch.rand() < 0.5:
+                train_dataloader_for_epoch = train_dataloader_geometric
+            else:
+                train_dataloader_for_epoch = train_dataloader_log_uniform
+
+            for idx, (image, labels) in enumerate(tqdm(train_dataloader_for_epoch)):
                 img = image.to(device)
                 labels = labels.to(device)
 
@@ -131,7 +144,6 @@ class UNet(nn.Module):
 
                 loss.backward()
                 optimizer.step()
-
             train_loss = train_running_loss / (idx + 1)
 
             psnr.reset()

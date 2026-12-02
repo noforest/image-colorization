@@ -62,14 +62,14 @@ class PadToMultiple(transforms.Pad):
         """
         h, w = img.shape[-2], img.shape[-1]
 
-        if h % self.m != 0: 
+        if h % self.m != 0:
             pad_h = self.m - (h % self.m)   # combien de px à rajouter pour que ce soit un multiple de m
-        else: 
+        else:
             pad_h = 0                       # si multiple de 8 alors ne pas rajouter de padding inutile
 
-        if w % self.m != 0: 
+        if w % self.m != 0:
             pad_w = self.m - (w % self.m)
-        else: 
+        else:
             pad_w = 0
 
         # (left, top, right and bottom) according to the doc
@@ -79,13 +79,14 @@ class PadToMultiple(transforms.Pad):
 
 
 class MyDataset(Dataset):
-    def __init__(self, image_paths, split="train", n_aug=0, click_user=None, n_clicks=10, p_geom=1/4):
+    def __init__(self, image_paths, split="train", n_aug=0, click_user=None, n_clicks=10, p_geom=1/4, log_normal=False):
         self.image_paths = image_paths
         self.n_aug = n_aug
         self.split = split
         self.click_user = click_user  # clics de l'utilisateur [(y, x), ...] (inférence)
         self.n_clicks = n_clicks      # test : nombre de clics simulés (métriques)
         self.p_geom = p_geom          # train / valid : paramètre de la loi géométrique
+        self.log_normal = log_normal
 
         # NOTE: à revoir valeurs
 
@@ -124,7 +125,7 @@ class MyDataset(Dataset):
                 transforms.CenterCrop(SIZE_CROP),
                 normalize,
                 ])
-            
+
             self.aug_transform = None
 
         else:
@@ -170,7 +171,7 @@ class MyDataset(Dataset):
 
         Avant: La log-uniforme tirait une densité de pixels isolés entre 0,01 %
         et 1 %, soit au moins ~6 pixels par crop 256², et jamais 0. Elle ne
-        couvrait donc ni le cas réel (~1 clic par crop -- soit en ~10 clic sur 
+        couvrait donc ni le cas réel (~1 clic par crop -- soit en ~10 clic sur
         l'image entière, et beaucoup de zones sans clic), ni la colorisation sans
         indice. La géométrique tire directement un nombre de clics, 0 inclus,
         avec beaucoup de cas à peu de clics, ce qui correspond à un vrai
@@ -208,10 +209,11 @@ class MyDataset(Dataset):
             n = int(math.log(1 - u) / math.log(1 - self.p_geom))
             idx = torch.randperm(H * W, generator=g)[:n]
             points = torch.stack([idx // W, idx % W], dim=1).tolist()
-
-        ab_hint, masque = make_hints(ab, points)
-
+        if not self.log_normal:
+            ab_hint, masque = make_hints(ab, points)
+        else:
+            ## TODO
+            ab_hint, masque = make_hints(ab, points)
         x = torch.cat([img_L, ab_hint, masque], dim=0)
 
         return x, torch.cat([img_A, img_B], dim=0)
-
