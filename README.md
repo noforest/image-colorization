@@ -57,6 +57,43 @@ Il faut augmenter le champ réceptif:
     (- on preprend le L_origin pour avoir de gris moins flou -- originale)
 - mettre un 5eme niveau sert à rien car champ réceptif > à taille du crop donc on  va apprendre des pixels blank.
 
+## TODO synthétique
+1. [x] Resize(256) côté court au train et au test, crop 256 + flip (plus de rotation)
+2. [x] Clics train/valid : n = 1 + géom(1/8) par crop (≈ 10 clics par image au test), plus de log-uniforme
+3. [x] Option --overfit N, EPOCHS 50 -> 200 (patience 10 inchangée)
+4. [ ] Overfit : `python src/main.py --overfit 3` (3 images du train par défaut, affichées à la fin)
+       -> sortie quasi identique à l'originale, sinon bug à chercher avant tout le reste
+5. [ ] Retrain : `python src/main.py --retrain`, noter la ligne dans "Historique des poids"
+6. [ ] Test : `--load-model <nouveau.pt> --image data/colored/test/0850x2.png --test` (+ 2-3 autres)
+       -> la couleur cliquée doit couvrir l'objet et s'arrêter à ses contours ; comparer à `3_loguniforme_plus_geometrique.pt`
+7. [ ] Si contours encore mauvais : encodeur ResNet34 pré-entraîné ImageNet (conv1 à 4 canaux, pad multiple de 32)
+8. [ ] Si encore terne / mauvais sur images inconnues : ajouter les images ImageNet
+
+**Pourquoi ça bloquait.** À l'entraînement, on donnait au réseau des crops 256×256 tirés dans une image
+réduite à 512×770 (1/6 de l'image), avec 4 à 50 clics par crop ; au test, l'utilisateur met 10 clics sur
+l'image entière, soit ~1,7 clic sur une surface de crop. Le réseau n'a jamais vu des clics aussi espacés :
+il recopie la couleur autour de chaque clic, et loin des clics, hors de son champ réceptif (~100 px utiles),
+il met une couleur moyenne terne.
+
+**Ce qui change.** On réduit les images à 256 de côté court (256×384) : le crop 256×256 garde l'image
+presque entière (2/3 de la largeur), donc « n clics par crop » ≈ « n clics par image », et 1 + géom(1/8)
+(~8 en moyenne) correspond aux 10 clics du test. Le champ réceptif couvre aussi une plus grande part de
+l'image, donc un clic peut colorer tout un objet. Autres changements : plus de tirage log-uniforme,
+plus de rotation (flip seulement), 200 epochs max au lieu de 50, option `--overfit`.
+
+**Pourquoi les étapes 4 et 5.** L'overfit (4) vérifie que le code peut reproduire une image quand la tâche
+est la plus facile possible : si ça échoue, c'est un bug, inutile de réentraîner. Le retrain (5) teste
+ensuite la vraie correction : le même nombre de clics au train et au test.
+
+Les anciens poids (entraînés à 512) se chargent toujours (même architecture), mais sont moins bons
+à 256. `model_overfit_*.pt` n'est jamais pris comme modèle par défaut.
+
+
+
+---
+# Anciens todos -- sert d'historique
+
+
 ## TODO (dans l'ordre)
 
 1. [x] **Métriques** PSNR / SSIM / LPIPS selon le nombre de clics : pour
@@ -70,7 +107,6 @@ Il faut augmenter le champ réceptif:
    maxpool en plus (en cours, donne de meilleurs résultats), sinon convs dilatées
    ou branche globale dans le bottleneck\
 
---- 
 
 ## TODO clément
 1. [ ] test sur train (but: faire overfitter pour voir si ça marche)
@@ -171,7 +207,10 @@ Les val loss ne sont pas comparables entre elles (indices simulés différents).
 - [DIV2K train LR x2](http://data.vision.ee.ethz.ch/cvl/DIV2K/DIV2K_train_LR_bicubic_X2.zip)
 - [DIV2K valid LR x2](http://data.vision.ee.ethz.ch/cvl/DIV2K/DIV2K_valid_LR_bicubic_X2.zip)
 
-## Ancien TODO
+
+
+---
+# Anciens todos -- sert d'historique
 
 - [x] transformer les images en couleurs en niveau de gris (gratuit) --> pour données d'entrainement --> utiliser div2k
 - [x] pour le scribbles: laisser 1% de couleur dans les images grises pour prédire le reste. (couleurs réelles) (pour entrainement)
@@ -209,4 +248,93 @@ Les val loss ne sont pas comparables entre elles (indices simulés différents).
 - [ ] si encore terne, classification sur ab quantifié + rééquilibrage + annealed mean (Zhang 2016) : force le modèle à choisir une couleur au lieu de moyenner
 - [ ] en dernier recours, perte adversariale type ChromaGAN (cf. `refs/`) : couleurs plus réalistes mais entraînement plus lourd
 
+
+
+
+
+## TODO (dans l'ordre)
+
+1. [x] **Métriques** PSNR / SSIM / LPIPS selon le nombre de clics : pour
+   comparer chaque changement qui suit
+2. [x] **Simuler des clics à l'entraînement** au lieu d'une densité de pixels :
+   nombre de clics géométrique (p=1/8, 0 inclus), patchs de 1×1 à 9×9 de couleur
+   moyenne (Zhang 2017). Aujourd'hui le modèle voit 6 à 655 pixels isolés par
+   crop, alors que 10 clics sur 678×1020 ≈ 1 patch 7×7 par crop : jamais vu, d'où
+   la couleur qui reste autour du point
+3. [x] **Agrandir le champ réceptif** (~100 px aujourd'hui) : 4ᵉ niveau /
+   maxpool en plus (en cours, donne de meilleurs résultats), sinon convs dilatées
+   ou branche globale dans le bottleneck\
+
+
+## TODO clément
+1. [ ] test sur train (but: faire overfitter pour voir si ça marche)
+2. [x] varier le nombre de points en train (loi géométrique)
+3. [ ] tester sur un dataset plus grand (ImageNet ? -- 10k images)
+4. [ ] tester d'autres loss
+5. [ ] voir si ça marche mieux si on normalise pas les canaux ab
+6. [ ] tout mettre à 256 mais on le fait deja sous le capot
+
+### Le modèle ignore les clics (`model20261202-1126.pt`)
+Constat : sur des images du train, la sortie est presque la même avec ou sans clics.
+Même à l'endroit d'un clic vert (herbe de 0023), il met du brun. Les couleurs sont
+2× moins saturées que la vérité (effet sépia).
+
+Pourquoi : à l'entraînement, 25 % des crops n'ont aucun clic, et la plupart en ont
+1 ou 2 (un patch 7×7 = 0,07 % du crop). L'erreur se fait donc presque partout loin
+de tout clic : le réseau a appris à coloriser seul, sans regarder les clics. Comme
+il hésite sur les couleurs, la L1 le pousse vers une couleur moyenne, terne.
+La v1 avait toujours entre 6 et 655 pixels de couleur par crop : la solution la plus
+simple pour elle était de les recopier en suivant les contours, d'où des bords nets.
+
+Pourquoi le resize n'a rien changé : il sert à propager un clic plus loin (le
+champ réceptif couvre plus d'image). Mais le réseau ne se sert pas des clics, donc il
+n'y a rien à propager. En plus, 678 → 512 ne réduit l'image que de 25 % : le gain
+de champ réceptif est faible.
+
+« Image du train » ≠ overfit : le réseau n'a vu que des crops 256 aléatoires avec
+d'autres clics, jamais l'image entière, et l'entraînement s'est arrêté à l'epoch 14.
+
+7. [x] Clics à l'entraînement, tirés par crop : 50 % dense (n log-uniforme dans [5, 50[),
+   50 % `n = 1 + géom(1/4)` (jamais 0), carrés 7×7. Valid : toujours `1 + géom`.
+   [ ] puis fine-tune avec peu de clics si besoin → l'obliger d'abord à utiliser les clics
+7. [ ] faire une version full log uniforme PUIS full `n = (1 +) geometrique(1/4)`
+8. [ ] Patience ~10 + `ReduceLROnPlateau` (ou early stopping sur LPIPS) → la val L1
+   s'améliore en rendant l'image plus terne, donc elle arrête l'entraînement trop tôt
+9. [ ] Vrai test d'overfit (cf. 1.) : 1 à 5 images entières, sans augmentation, clics fixes,
+   sans early stopping → s'il ne les reproduit pas, c'est un bug et non l'entraînement
+10. [ ] Vérifier : la sortie doit changer nettement avec les clics, et la couleur
+    cliquée doit être recopiée à l'endroit du clic
+11. [ ] Ensuite seulement, réévaluer le resize (une fois que les clics sont utilisés)
+
+
+==> **Résultat** (`3_loguniforme_plus_geometrique.pt`) : pas beaucoup mieux. Les couleurs
+restent ternes loin des clics, et la couleur ne s'arrête pas aux contours des objets (coupure
+nette au milieu du train bleu de 0850). Cause : le nombre de clics n'a pas le même sens au train
+et au test. Au train, il y avait 4 à 50 clics par crop, et un crop ne couvrait qu'1/6 de l'image
+réduite à 512. Au test, 10 clics sur l'image entière font ~1,7 clic par surface de crop, et ces
+clics sont trop espacés pour le champ réceptif. Ça a mené au **TODO synthétique** (en haut) :
+resize 256, clics `1 + géom(1/8)`, test d'overfit.
+- **lire plus_de_details.md**
+
+
+
+**Tout ce qui est en dessous est optionnel je pense :**
+4. [ ] *(seulement si besoin)* Remplacer BatchNorm par GroupNorm : utile
+   uniquement si le nombre de clics au test sort de la plage vue à
+   l'entraînement (après l'étape 2 ce ne devrait plus être le cas)
+5. [ ] *(optionnel)* Augmentation d'échelle : redimensionner aléatoirement
+   (côté court entre 256 et la taille d'origine) avant le crop 256, pour être
+   robuste à la taille des objets. Pas d'entraînement sur images seulement
+   réduites : on infère en pleine résolution, les objets n'auraient pas la
+   même taille
+6. [ ] L1 pondérée par la saturation de la vérité terrain : la L1 seule tend
+   vers la médiane ≈ gris quand le modèle hésite
+7. [ ] Encodeur pré-entraîné ImageNet (resnet34, conv1 à 4 canaux, pad multiple
+   de 32) : le U-Net from scratch sur 640 images ne sait pas ce qu'est un objet
+   (couleurs à cheval sur deux objets)
+8. [ ] Si encore terne : classification sur ab quantifié + rééquilibrage +
+   annealed mean (Zhang 2016)
+9. [ ] En dernier recours : perte adversariale type ChromaGAN (cf. `refs/`)
+10. [ ] Régler les hyperparamètres en validation
+11. [ ] Rangement : `normalize` / `denormalize` dans `MyDataset`, re-ranger les fichiers
 

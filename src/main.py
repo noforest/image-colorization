@@ -17,6 +17,7 @@ if __name__ == "__main__":
     parser.add_argument("--image", type=str, help="image que l'on veut afficher après entraînement")
     parser.add_argument("--load-model", type=str, help="poids du modèle qu'on veut utiliser")
     parser.add_argument("--test", action="store_true", help="Tester notre modèle avec les métriques PSNR, SSIM, LPIPS")
+    parser.add_argument("--overfit", type=int, metavar="N", help="test de bon fonctionnement : apprendre par coeur les N premières images du train puis les afficher")
 
     if "ipykernel" in sys.modules:
         # inline : images PNG statiques, s'affichent toujours dans la fenêtre interactive (même en SSH).
@@ -31,11 +32,15 @@ if __name__ == "__main__":
     seed_everything()
 
     model = UNet(in_channels=4).to(device)
+    if args.overfit is not None:
+        for path in model.fit_overfit(n_images=args.overfit, device=device):
+            show_image(model, path, device, test=True, show_hints=True)   # mêmes clics auto qu'à l'entraînement
+        sys.exit()
     if args.retrain:
         history = model.fit()
         show_metrics(history)
     else: # on prend le .pt le + récent
-        pt_files = sorted(MODEL_SAVE_PATH.glob("*.pt"))
+        pt_files = sorted(p for p in MODEL_SAVE_PATH.glob("*.pt") if "overfit" not in p.name)   # jamais le modèle de test d'overfit par défaut
         if args.load_model is not None:
             model_path = Path(args.load_model)
             if not model_path.is_absolute():

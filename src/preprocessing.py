@@ -1,4 +1,3 @@
-from torchvision.transforms import InterpolationMode
 from torch.utils.data import Dataset
 import torch
 import torchvision.transforms as transforms
@@ -13,9 +12,8 @@ from utils import ROOT_DIR
 DATA_DIR = ROOT_DIR / "data"
 C_TRAIN_PATH_IMAGES = DATA_DIR / "colored" / "train"
 C_TEST_PATH_IMAGES = DATA_DIR / "colored" / "test"
-RESIZE = 512
+RESIZE = 256        # côté court : le crop 256 garde ~toute l'image => n clics par crop ≈ n clics par image
 SIZE_CROP = 256
-SIZE_CROP_ROT = 320
 
 def resized_shape(h, w, size=RESIZE):
     """Taille (H, W) produite par transforms.Resize(size) : le petit côté passe à size."""
@@ -72,7 +70,7 @@ class PadToMultiple(transforms.Pad):
 
 
 class MyDataset(Dataset):
-    def __init__(self, image_paths, split="train", n_aug=0, click_user=None, n_clicks=10, p_geom=1/4):
+    def __init__(self, image_paths, split="train", n_aug=0, click_user=None, n_clicks=10, p_geom=1/8):
         self.image_paths = image_paths
         self.n_aug = n_aug
         self.split = split
@@ -93,13 +91,11 @@ class MyDataset(Dataset):
                 normalize,
                 ])
 
-            # crop plus grand, rotation, puis crop centré pour retirer les coins noirs
+            # flip seulement : à RESIZE = 256, pas la place pour un crop 320 avant rotation
             self.aug_transform = transforms.Compose([
                 transforms.Resize(RESIZE),
-                transforms.RandomCrop(SIZE_CROP_ROT),
+                transforms.RandomCrop(SIZE_CROP),
                 transforms.RandomHorizontalFlip(),
-                transforms.RandomRotation(15, interpolation=InterpolationMode.BILINEAR),
-                transforms.CenterCrop(SIZE_CROP),
                 normalize,
                 ])
 
@@ -158,16 +154,13 @@ class MyDataset(Dataset):
         # clics dans le train / validation
         else:
             # Clics simulés (Zhang 2017), position uniforme dans le crop, jamais 0 clic.
-            # train : 1 crop sur 2 dense (n log-uniforme dans [5, 50[) pour apprendre à recopier
-            #         les clics le long des contours, sinon réaliste.
-            # valid : toujours réaliste (géométrique), graine fixe => val loss comparable.
+            # n = 1 + géom(p) : ~1/p clics par crop en moyenne (p = 1/8 => ~8, cohérent avec
+            # 10 clics sur l'image entière au test, puisque le crop 256 couvre ~toute l'image).
+            # valid : graine fixe => val loss comparable d'une epoch à l'autre.
             g = None if self.split == "train" else torch.Generator().manual_seed(index)
-            u = torch.rand(2, generator=g)
-            if self.split == "train" and u[0] < 0.5:
-                n = int(5 * 10 ** u[1].item())
-            else:
-                # n = 1 + géom(p) par inversion : P(n - 1 >= k) = (1-p)^k ; 1 - u car u peut valoir 0
-                n = 1 + int(math.log(1 - u[1].item()) / math.log(1 - self.p_geom))
+            u = torch.rand(1, generator=g).item()
+            # par inversion : P(n - 1 >= k) = (1-p)^k ; 1 - u car u peut valoir 0
+            n = 1 + int(math.log(1 - u) / math.log(1 - self.p_geom))
             idx = torch.randperm(H * W, generator=g)[:n]
             points = torch.stack([idx // W, idx % W], dim=1).tolist()
 

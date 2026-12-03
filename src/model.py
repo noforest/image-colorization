@@ -28,6 +28,15 @@ def to_rgb(L, ab):
         rgb.append(torch.from_numpy(convert_to_rgb(lab.permute(1, 2, 0).numpy())))
     return torch.stack(rgb).permute(0, 3, 1, 2).float().to(L.device)
 
+def split_train_valid():
+    """80 % train / 20 % valid de colored/train, toujours le même (graine SEED)."""
+    paths = np.asarray(sorted(C_TRAIN_PATH_IMAGES.iterdir()))
+    rng = np.random.default_rng(SEED) # rng dédié: split identique quoi qu'il se passe avant (np.random.seed n'affecte pas default_rng)
+    idx_shuffle = rng.permutation(len(paths))
+    eighty = int(len(paths) * 0.8)
+    return paths[idx_shuffle][:eighty], paths[idx_shuffle][eighty:]
+
+
 class UNet(nn.Module):
     """
     - idée: https://miro.medium.com/v2/resize:fit:720/format:webp/1*1wV5-9EVb_3KmNjfuoTqkw.png
@@ -77,21 +86,13 @@ class UNet(nn.Module):
     def fit(self, device="cuda" if torch.cuda.is_available() else "cpu", patience=10):
         LEARNING_RATE = 3e-4
         BATCH_SIZE = 16
-        EPOCHS = 50
-        # EPOCHS = 3
+        EPOCHS = 200    # l'early stopping (patience) arrête avant
         MODEL_SAVE_PATH.mkdir(exist_ok=True)
 
-        train_paths = np.asarray(sorted(C_TRAIN_PATH_IMAGES.iterdir()))
+        train_paths, valid_paths = split_train_valid()
 
-        rng = np.random.default_rng(SEED) # rng dédié: split identique quoi qu'il se passe avant (np.random.seed n'affecte pas default_rng)
-        idx_shuffle = rng.permutation(len(train_paths))
-        eighty = int(len(train_paths) * 0.8)
-
-        valid_paths = train_paths[idx_shuffle][eighty:]
-        train_paths = train_paths[idx_shuffle][:eighty]
-
-        train_dataset = MyDataset(train_paths, split="train", n_aug=1, p_geom=1/4)
-        valid_dataset = MyDataset(valid_paths, split="valid", n_aug=0)
+        train_dataset = MyDataset(train_paths, split="train", n_aug=1, p_geom=1/8)
+        valid_dataset = MyDataset(valid_paths, split="valid", n_aug=0, p_geom=1/8)
 
         train_dataloader = DataLoader(dataset=train_dataset,
                                     batch_size=BATCH_SIZE,
@@ -187,6 +188,38 @@ class UNet(nn.Module):
         torch.save(self.state_dict(), MODEL_SAVE_PATH / f"model{timestamp}.pt")
 
         return history
+
+
+    def fit_overfit(self, n_images=3, iterations=500, device="cuda" if torch.cuda.is_available() else "cpu"):
+        """
+        Test de bon fonctionnement : apprendre par coeur les n_images premières images du train.
+
+        Images entières (split="test" : pas de crop ni d'augmentation), 10 clics fixes (auto_clicks),
+        pas de validation ni d'early stopping. Si la sortie n'est pas quasi identique à l'originale,
+        c'est un bug dans la chaîne Lab -> clics -> UNet -> loss -> dénormalisation.
+        Renvoie les chemins des images utilisées.
+        """
+        paths = split_train_valid()[0][:n_images]
+        dataset = MyDataset(paths, split="test", n_clicks=10)
+        samples = [(x.unsqueeze(0).to(device), y.unsqueeze(0).to(device)) for x, y in dataset]  # clics calculés une fois
+
+        self.to(device)
+        self.train()
+        optimizer = optim.AdamW(self.parameters(), lr=3e-4)
+        criterion = nn.L1Loss()
+        for it in tqdm(range(iterations)):
+            x, y = samples[it % len(samples)]       # batch 1 : les images n'ont pas toutes la même taille
+            loss = criterion(self(x), y)
+            optimizer.zero_grad()
+            loss.backward()
+            optimizer.step()
+            if (it + 1) % 50 == 0:
+                tqdm.write(f"iteration {it + 1} : L1 = {loss.item():.4f}")
+
+        MODEL_SAVE_PATH.mkdir(exist_ok=True)
+        timestamp = datetime.now().strftime("%Y%m%d-%H%M")
+        torch.save(self.state_dict(), MODEL_SAVE_PATH / f"model_overfit_{timestamp}.pt")
+        return paths
 
 
     def test(self, device="cuda" if torch.cuda.is_available() else "cpu"):
