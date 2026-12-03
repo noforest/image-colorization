@@ -61,13 +61,16 @@ Il faut augmenter le champ réceptif:
 1. [x] Resize(256) côté court au train et au test, crop 256 + flip (plus de rotation)
 2. [x] Clics train/valid : n = 1 + géom(1/8) par crop (≈ 10 clics par image au test), plus de log-uniforme
 3. [x] Option --overfit N, EPOCHS 50 -> 200 (patience 10 inchangée)
-4. [ ] Overfit : `python src/main.py --overfit 3` (3 images du train par défaut, affichées à la fin)
+4. [x] Overfit (1er essai, BatchNorm) : appris par cœur en mode train (L1 ≈ 2 sur ±110), mais
+       couleurs décalées à l'affichage en mode eval (guépard bleuté, piscine jaune) -> cf. GroupNorm ci-dessous
+5. [x] BatchNorm2d -> GroupNorm(32, C) dans `unet_pieces.py`
+6. [ ] Relancer l'overfit : `python src/main.py --overfit 3` (3 images du train par défaut, affichées à la fin)
        -> sortie quasi identique à l'originale, sinon bug à chercher avant tout le reste
-5. [ ] Retrain : `python src/main.py --retrain`, noter la ligne dans "Historique des poids"
-6. [ ] Test : `--load-model <nouveau.pt> --image data/colored/test/0850x2.png --test` (+ 2-3 autres)
+7. [ ] Retrain : `python src/main.py --retrain`, noter la ligne dans "Historique des poids"
+8. [ ] Test : `--load-model <nouveau.pt> --image data/colored/test/0850x2.png --test` (+ 2-3 autres)
        -> la couleur cliquée doit couvrir l'objet et s'arrêter à ses contours ; comparer à `3_loguniforme_plus_geometrique.pt`
-7. [ ] Si contours encore mauvais : encodeur ResNet34 pré-entraîné ImageNet (conv1 à 4 canaux, pad multiple de 32)
-8. [ ] Si encore terne / mauvais sur images inconnues : ajouter les images ImageNet
+9. [ ] Si contours encore mauvais : encodeur ResNet34 pré-entraîné ImageNet (conv1 à 4 canaux, pad multiple de 32)
+10. [ ] Si encore terne / mauvais sur images inconnues : ajouter les images ImageNet
 
 **Pourquoi ça bloquait.** À l'entraînement, on donnait au réseau des crops 256×256 tirés dans une image
 réduite à 512×770 (1/6 de l'image), avec 4 à 50 clics par crop ; au test, l'utilisateur met 10 clics sur
@@ -81,12 +84,33 @@ presque entière (2/3 de la largeur), donc « n clics par crop » ≈ « n clics
 l'image, donc un clic peut colorer tout un objet. Autres changements : plus de tirage log-uniforme,
 plus de rotation (flip seulement), 200 epochs max au lieu de 50, option `--overfit`.
 
-**Pourquoi les étapes 4 et 5.** L'overfit (4) vérifie que le code peut reproduire une image quand la tâche
-est la plus facile possible : si ça échoue, c'est un bug, inutile de réentraîner. Le retrain (5) teste
+**Pourquoi la GroupNorm.**
+
+*Le problème de la BatchNorm.* Le réseau a deux modes : `train` pendant l'apprentissage, `eval` pour
+prédire (`show_image`, `test()`). En `train`, la BatchNorm normalise avec les stats (moyenne, variance)
+des images en cours. En `eval`, elle utilise à la place une moyenne de ces stats, mémorisée pendant
+tout l'entraînement. Pour l'overfit, cette moyenne mélange piscine bleue, guépards orange et forêt
+verte : elle ne correspond à aucune des 3 images, donc toutes les couleurs sont décalées. En mode
+`train`, le même modèle reproduit pourtant les 3 images presque parfaitement.
+
+*Pourquoi on ne l'avait pas vu avant.* Au retrain, les batchs contiennent 16 crops variés : la moyenne
+mémorisée ressemble à une image « moyenne », le décalage est modéré (il ternit sans inverser les
+couleurs). L'overfit est le pire cas : batch de 1 et 3 images très différentes, donc le défaut saute
+aux yeux.
+
+*La solution.* La GroupNorm calcule toujours ses stats sur l'image en cours, en `train` comme en `eval`
+et quelle que soit la taille du batch : plus de moyenne mémorisée, donc plus de décalage.
+
+*`GroupNorm(32, C)`.* `C` = nombre de canaux de la couche (64, 128… 1024), comme dans `BatchNorm2d(C)`.
+`32` = nombre de groupes : les C canaux sont découpés en 32 paquets, chacun normalisé séparément
+(valeur standard de Wu et He 2018, et tous les C sont divisibles par 32).
+
+**Pourquoi l'overfit et le retrain.** L'overfit vérifie que le code peut reproduire une image quand la tâche
+est la plus facile possible : si ça échoue, c'est un bug, inutile de réentraîner. Le retrain (7) teste
 ensuite la vraie correction : le même nombre de clics au train et au test.
 
-Les anciens poids (entraînés à 512) se chargent toujours (même architecture), mais sont moins bons
-à 256. `model_overfit_*.pt` n'est jamais pris comme modèle par défaut.
+Les anciens poids (BatchNorm, entraînés à 512) **ne se chargent plus** dans le modèle GroupNorm :
+il faut réentraîner. `model_overfit_*.pt` n'est jamais pris comme modèle par défaut.
 
 
 
