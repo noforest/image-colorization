@@ -2,8 +2,6 @@ import os
 from datasets import load_dataset
 from tqdm import tqdm
 
-os.environ["HF_TOKEN"] = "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"
-
 def download_images(split, output_dir, nb_images):
     dataset = load_dataset("ILSVRC/imagenet-1k", split=split, streaming=True)
     dataset = dataset.shuffle(seed=42, buffer_size=1000)
