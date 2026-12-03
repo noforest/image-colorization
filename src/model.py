@@ -201,14 +201,17 @@ class UNet(nn.Module):
         """
         paths = split_train_valid()[0][:n_images]
         dataset = MyDataset(paths, split="test", n_clicks=10)
-        samples = [(x.unsqueeze(0).to(device), y.unsqueeze(0).to(device)) for x, y in dataset]  # clics calculés une fois
+        samples = []                                
+        for i in range(len(dataset)):               
+            x, y = dataset[i]
+            samples.append((x.unsqueeze(0).to(device), y.unsqueeze(0).to(device)))
 
         self.to(device)
         self.train()
         optimizer = optim.AdamW(self.parameters(), lr=3e-4)
         criterion = nn.L1Loss()
         for it in tqdm(range(iterations)):
-            x, y = samples[it % len(samples)]       # batch 1 : les images n'ont pas toutes la même taille
+            x, y = samples[it % len(samples)]
             loss = criterion(self(x), y)
             optimizer.zero_grad()
             loss.backward()
