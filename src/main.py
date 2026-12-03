@@ -19,7 +19,9 @@ if __name__ == "__main__":
     parser.add_argument("--test", action="store_true", help="Tester notre modèle avec les métriques PSNR, SSIM, LPIPS")
 
     if "ipykernel" in sys.modules:
-        get_ipython().run_line_magic("matplotlib", "widget")   # fenêtre séparée pour que ginput reçoive les clics
+        # inline : images PNG statiques, s'affichent toujours dans la fenêtre interactive (même en SSH).
+        # Le mode widget (ipympl) n'est activé que dans pick_clicks, quand il faut cliquer sur l'image.
+        get_ipython().run_line_magic("matplotlib", "inline")
         # args, _ = parser.parse_known_args(["--load-model", "data/model_weights/1_model20261117-1613.pt", "--image", "data/colored/test/0850x2.png"])  # TEST: tester image ici
         args, _ = parser.parse_known_args(["--image", "data/colored/test/0850x2.png", "--test"])  # TEST: tester image ici
     else:

@@ -44,6 +44,8 @@ def pick_clicks(image_path, n=10):
     par ce kernel => interblocage, ginput ne rend jamais la main.
     Ici un callback enregistre le JSON à chaque clic : clic gauche = ajouter, clic droit = annuler.
     """
+    from IPython import get_ipython
+    get_ipython().run_line_magic("matplotlib", "widget")   # seul cas qui a besoin d'une figure cliquable
     f = clicks_file(image_path)
     CLICKS_DIR.mkdir(exist_ok=True)
     pts = []
