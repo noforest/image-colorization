@@ -64,8 +64,8 @@ Il faut augmenter le champ réceptif:
 4. [x] Overfit (1er essai, BatchNorm) : appris par cœur en mode train (L1 ≈ 2 sur ±110), mais
        couleurs décalées à l'affichage en mode eval (guépard bleuté, piscine jaune) -> cf. GroupNorm ci-dessous
 5. [x] BatchNorm2d -> GroupNorm(32, C) dans `unet_pieces.py`
-6. [ ] Relancer l'overfit : `python src/main.py --overfit 3` (3 images du train par défaut, affichées à la fin)
-       -> sortie quasi identique à l'originale, sinon bug à chercher avant tout le reste
+6. [x] Relancer l'overfit (GroupNorm) : `python src/main.py --overfit 3` -> les 3 images ressortent
+       quasi identiques aux originales (couleurs et contours) : le code est sain
 7. [ ] Retrain : `python src/main.py --retrain`, noter la ligne dans "Historique des poids"
 8. [ ] Test : `--load-model <nouveau.pt> --image data/colored/test/0850x2.png --test` (+ 2-3 autres)
        -> la couleur cliquée doit couvrir l'objet et s'arrêter à ses contours ; comparer à `3_loguniforme_plus_geometrique.pt`
