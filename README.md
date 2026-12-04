@@ -224,6 +224,8 @@ Les val loss ne sont pas comparables entre elles (indices simulés différents).
 
 ## Dataset
 
+### DIV2K (800 images)
+
 ```
 ./src/scripts/download_data.sh
 ```
@@ -231,7 +233,11 @@ Les val loss ne sont pas comparables entre elles (indices simulés différents).
 - [DIV2K train LR x2](http://data.vision.ee.ethz.ch/cvl/DIV2K/DIV2K_train_LR_bicubic_X2.zip)
 - [DIV2K valid LR x2](http://data.vision.ee.ethz.ch/cvl/DIV2K/DIV2K_valid_LR_bicubic_X2.zip)
 
+### Sous ensemble de Imagenet (10 000 images)
 
+```
+./src/scripts/download_imagenet.sh
+```
 
 ---
 # Anciens todos -- sert d'historique
