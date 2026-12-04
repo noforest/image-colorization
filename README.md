@@ -17,7 +17,7 @@ DIV2K (800 images couleur en train, 100 en validation)
 
 - perte entre (a, b) prédits et vrais, sur toute l'image
 
-- on recolle L d'origine + (a, b) prédits → conversion en RVB
+- on recolle L d'origine + (a, b) prédits → conversion en RGB
 
 - évaluation : PSNR, SSIM, LPIPS selon le nombre de scribbles, et regarder
   les images
@@ -361,4 +361,3 @@ resize 256, clics `1 + géom(1/8)`, test d'overfit.
 9. [ ] En dernier recours : perte adversariale type ChromaGAN (cf. `refs/`)
 10. [ ] Régler les hyperparamètres en validation
 11. [ ] Rangement : `normalize` / `denormalize` dans `MyDataset`, re-ranger les fichiers
-

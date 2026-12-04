@@ -27,3 +27,9 @@
 
 ## Extra features
 - choix de endroit de clics
+
+
+## Amélioration
+
+- Interface pour utilisateur
+- Encoder préentrainer pour mieux reconnaitre les contour de l'image
