@@ -12,7 +12,7 @@ from datetime import datetime
 import numpy as np
 from utils import SEED
 from torch.nn import Tanh
-from torchmetrics import PeakSignalNoiseRatio, StructuralSimilarityIndexMeasure
+from torchmetrics.image import PeakSignalNoiseRatio, StructuralSimilarityIndexMeasure
 from torchmetrics.image.lpip import LearnedPerceptualImagePatchSimilarity
 from preprocessing import denormalize_test_image
 from scripts.to_lab import convert_to_rgb
