@@ -6,3 +6,4 @@ matplotlib
 tqdm
 ipympl
 torchmetrics
+python-dotenv

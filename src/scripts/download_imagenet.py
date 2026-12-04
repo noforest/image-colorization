@@ -1,9 +1,14 @@
 import os
 from datasets import load_dataset
 from tqdm import tqdm
+from dotenv import load_dotenv
+
+load_dotenv()
+
+HF_TOKEN = os.getenv("HF_TOKEN")
 
 def download_images(split, output_dir, nb_images):
-    dataset = load_dataset("ILSVRC/imagenet-1k", split=split, streaming=True)
+    dataset = load_dataset("ILSVRC/imagenet-1k", split=split, streaming=True, token=HF_TOKEN)
     dataset = dataset.shuffle(seed=42, buffer_size=1000)
     
     os.makedirs(output_dir, exist_ok=True)
