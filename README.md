@@ -203,6 +203,7 @@ d'autres clics, jamais l'image entière, et l'entraînement s'est arrêté à l'
 | `1_model20261117-1613.pt` | `50b473b` | masque 1 %, `n_aug=0` | 12/15 | 0.0524 |
 | `model20261117-2301.pt` | `1697c79` | densité log-uniforme 0,01 %-1 %, `n_aug=1` | 9/12 | 0.0889 |
 | `model20261125-1607.pt` | `e6dc0ba` | clics simulés : nombre ~ géométrique(p=1/4, 0 inclus), carrés 7×7 de couleur moyenne, `n_aug=1` | 26/29 | 0.0811 |
+| `5_model_div2k_1203-1937.pt` (= `model20261203-1937.pt`) | `0f273da` | clics `n = 1 + géom(1/8)` (jamais 0), carrés 7×7, `n_aug=1` | 52/62 (de mémoire) | 0.0616 (recalculée) |
 
 Communs : AdamW lr 3e-4, patience 3, L1, crop 256, split seed 42.
 Batch 32 pour `1613` et `2301`, batch 16 pour `1607`.
@@ -215,6 +216,28 @@ Les val loss ne sont pas comparables entre elles (indices simulés différents).
   à 3 niveaux, et inversement.
   Valid à la meilleure epoch (≈ 26-29) : PSNR ≈ 21,3 dB, SSIM ≈ 0,92,
   LPIPS ≈ 0,18 (métriques en RGB, sur les crops 256 de validation).
+
+- `5_model_div2k_1203-1937.pt` : copie à l'octet près de `model20261203-1937.pt`.
+  C'est le retrain (étape 7 du TODO) après le passage à la GroupNorm.
+  Lancé avec `python src/main.py --retrain` sur le code du commit `0f273da`
+  (seul le README change ensuite dans `296b8d7`), DIV2K seul (640 train / 160 valid).
+  - Modèle : UNet à 4 niveaux (64 → 1024), **GroupNorm(32, C)**, sortie Tanh, entrée 4 canaux (L, ab des clics, masque).
+  - Entraînement : AdamW lr 3e-4, batch 16, L1, `EPOCHS = 200` au maximum, **patience 10** sur la val loss
+    (on garde le meilleur état), pas de scheduler, `num_workers=4`.
+  - Préprocessing : Lab normalisé (L : (L−50)/50, ab : /110), **Resize(256) sur le côté court**.
+    En train : RandomCrop 256, plus une copie avec flip horizontal (`n_aug=1`, pas de rotation).
+    En valid : CenterCrop 256.
+  - Clics en train : `n = 1 + géom(p=1/8)` (≈ 8 en moyenne), placés uniformément dans le crop,
+    carrés 7×7 de couleur moyenne. En valid : mêmes clics, graine fixe par index.
+  - Meilleure epoch 52 (de mémoire, pas de log), donc arrêt à l'epoch 62 avec la patience 10.
+    L'historique n'a pas été sauvé (le JSON n'est écrit que depuis `9ed303a`).
+  - Valid recalculée le 05/12 avec ces poids (déterministe) : L1 0.0616, PSNR 23,40 dB,
+    SSIM 0,922, LPIPS 0,159.
+  - Écarts avec le code actuel (`9ed303a`) : l'option `--imagenet` (désactivée par défaut),
+    l'historique sauvé en `model<date>_history.json` à chaque epoch, et un import torchmetrics.
+    Les hyperparamètres et le préprocessing n'ont pas changé : `python src/main.py --retrain`
+    refait le même entraînement. Les poids ne seront pas identiques au bit près, car la graine 42 est fixée
+    mais pas le mode déterministe cuDNN. Les résultats devraient être très proches.
 
 - `1613` paraît meilleur car testé dans ses conditions d'entraînement (1 % =
   ~6900 points sur 678×1020, irréaliste pour un utilisateur) ; à 0,01 % il
