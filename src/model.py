@@ -1,10 +1,11 @@
 import copy
+import json
 from unet_pieces import UpConv
 from unet_pieces import DownConv
 from unet_pieces import DoubleConv
 from torch import optim, nn
 import torch
-from preprocessing import C_TRAIN_PATH_IMAGES, DATA_DIR, C_TEST_PATH_IMAGES
+from preprocessing import C_TRAIN_PATH_IMAGES, DATA_DIR, C_TEST_PATH_IMAGES, IMAGENET_TRAIN_PATH
 from preprocessing import MyDataset
 from torch.utils.data import DataLoader
 from tqdm import tqdm
@@ -83,13 +84,16 @@ class UNet(nn.Module):
 
 
 
-    def fit(self, device="cuda" if torch.cuda.is_available() else "cpu", patience=10):
+    def fit(self, device="cuda" if torch.cuda.is_available() else "cpu", patience=10, imagenet=False):
         LEARNING_RATE = 3e-4
         BATCH_SIZE = 16
         EPOCHS = 200    # l'early stopping (patience) arrête avant
         MODEL_SAVE_PATH.mkdir(exist_ok=True)
+        timestamp = datetime.now().strftime("%Y%m%d-%H%M")
 
         train_paths, valid_paths = split_train_valid()
+        if imagenet:   # ImageNet en train seulement : validation DIV2K identique pour A et B
+            train_paths = np.concatenate([train_paths, sorted(IMAGENET_TRAIN_PATH.iterdir())])
 
         train_dataset = MyDataset(train_paths, split="train", n_aug=1, p_geom=1/8)
         valid_dataset = MyDataset(valid_paths, split="valid", n_aug=0, p_geom=1/8)
@@ -168,6 +172,7 @@ class UNet(nn.Module):
             print(f"Valid Loss EPOCH {epoch+1}: {val_loss:.4f}")
             print(f"PSNR {history['val_psnr'][-1]:.2f} | SSIM {history['val_ssim'][-1]:.3f} | LPIPS {history['val_lpips'][-1]:.3f}")
             print("-"*30)
+            (MODEL_SAVE_PATH / f"model{timestamp}_history.json").write_text(json.dumps(history, indent=1))
 
 
             if val_loss < best_valid_loss:
@@ -184,7 +189,6 @@ class UNet(nn.Module):
 
         self.load_state_dict(best_state)
 
-        timestamp = datetime.now().strftime("%Y%m%d-%H%M")
         torch.save(self.state_dict(), MODEL_SAVE_PATH / f"model{timestamp}.pt")
 
         return history

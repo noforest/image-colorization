@@ -7,3 +7,4 @@ tqdm
 ipympl
 torchmetrics
 python-dotenv
+datasets

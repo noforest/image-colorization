@@ -12,6 +12,7 @@ from utils import ROOT_DIR
 DATA_DIR = ROOT_DIR / "data"
 C_TRAIN_PATH_IMAGES = DATA_DIR / "colored" / "train"
 C_TEST_PATH_IMAGES = DATA_DIR / "colored" / "test"
+IMAGENET_TRAIN_PATH = DATA_DIR / "imagenet" / "train"
 RESIZE = 256        # côté court : le crop 256 garde ~toute l'image => n clics par crop ≈ n clics par image
 SIZE_CROP = 256
 

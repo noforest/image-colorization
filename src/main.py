@@ -17,6 +17,7 @@ if __name__ == "__main__":
     parser.add_argument("--image", type=str, help="image que l'on veut afficher après entraînement")
     parser.add_argument("--load-model", type=str, help="poids du modèle qu'on veut utiliser")
     parser.add_argument("--test", action="store_true", help="Tester notre modèle avec les métriques PSNR, SSIM, LPIPS")
+    parser.add_argument("--imagenet", action="store_true", help="avec --retrain : ajoute les images ImageNet (data/imagenet/train) au train")
     parser.add_argument("--overfit", type=int, metavar="N", help="test de bon fonctionnement : apprendre par coeur les N premières images du train puis les afficher")
 
     if "ipykernel" in sys.modules:
@@ -38,7 +39,7 @@ if __name__ == "__main__":
             show_image(model, path, device, test=True, show_hints=True)   # mêmes clics auto qu'à l'entraînement
         sys.exit()
     if args.retrain:
-        history = model.fit()
+        history = model.fit(imagenet=args.imagenet)
         show_metrics(history)
     else: # on prend le .pt le + récent
         pt_files = sorted(p for p in MODEL_SAVE_PATH.glob("*.pt") if "overfit" not in p.name)   # jamais le modèle de test d'overfit par défaut

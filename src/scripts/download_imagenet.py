@@ -20,8 +20,8 @@ def download_images(split, output_dir, nb_images):
         image.save(os.path.join(output_dir, f"img_{i:05d}.jpg"), format="JPEG")
 
 if __name__ == "__main__":
-    train_dir = os.environ.get("COLORED_TRAIN", "data/colored/train")
-    test_dir = os.environ.get("COLORED_TEST", "data/colored/test")
+    train_dir = os.environ.get("COLORED_TRAIN", "data/imagenet/train")
+    test_dir = os.environ.get("COLORED_TEST", "data/imagenet/test")
 
     download_images("train", train_dir, 8000)
     download_images("test", test_dir, 2000)
