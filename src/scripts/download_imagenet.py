@@ -1,4 +1,5 @@
 import os
+import sys
 from datasets import load_dataset
 from tqdm import tqdm
 from dotenv import load_dotenv
@@ -25,3 +26,7 @@ if __name__ == "__main__":
 
     download_images("train", train_dir, 8000)
     download_images("test", test_dir, 2000)
+
+    sys.stdout.flush()
+    sys.stderr.flush()
+    os._exit(0)
