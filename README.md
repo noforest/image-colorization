@@ -204,6 +204,7 @@ d'autres clics, jamais l'image entière, et l'entraînement s'est arrêté à l'
 | `model20261117-2301.pt` | `1697c79` | densité log-uniforme 0,01 %-1 %, `n_aug=1` | 9/12 | 0.0889 |
 | `model20261125-1607.pt` | `e6dc0ba` | clics simulés : nombre ~ géométrique(p=1/4, 0 inclus), carrés 7×7 de couleur moyenne, `n_aug=1` | 26/29 | 0.0811 |
 | `5_model_div2k_1203-1937.pt` (= `model20261203-1937.pt`) | `0f273da` | clics `n = 1 + géom(1/8)` (jamais 0), carrés 7×7, `n_aug=1` | 52/62 (de mémoire) | 0.0616 (recalculée) |
+| `6_model_div2k_imagenet_1205-1638.pt` | `f220616` | comme `5_`, train DIV2K + 8000 images ImageNet | 75/85 | 0.0524 |
 
 Communs : AdamW lr 3e-4, patience 3, L1, crop 256, split seed 42.
 Batch 32 pour `1613` et `2301`, batch 16 pour `1607`.
@@ -238,6 +239,10 @@ Les val loss ne sont pas comparables entre elles (indices simulés différents).
     Les hyperparamètres et le préprocessing n'ont pas changé : `python src/main.py --retrain`
     refait le même entraînement. Les poids ne seront pas identiques au bit près, car la graine 42 est fixée
     mais pas le mode déterministe cuDNN. Les résultats devraient être très proches.
+
+- `6_model_div2k_imagenet_1205-1638.pt` : même entraînement que `5_`, avec ImageNet en plus dans le train.
+  Lancé avec `python src/main.py --retrain --imagenet` sur le code du commit `f220616`
+  (le code d'entraînement n'a pas changé depuis `9ed303a`).
 
 - `1613` paraît meilleur car testé dans ses conditions d'entraînement (1 % =
   ~6900 points sur 678×1020, irréaliste pour un utilisateur) ; à 0,01 % il
