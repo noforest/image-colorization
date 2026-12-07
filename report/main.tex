@@ -12,27 +12,98 @@
 \usepackage[breaklinks,colorlinks,allcolors=cvprblue]{hyperref}
 
 %%%%%%%%% TITLE - PLEASE UPDATE
-\title{Title}
+\title{Colorisation d'image par clics}
 
 %%%%%%%%% AUTHORS - PLEASE UPDATE
-\author{First Author\\
-Institution1\\
-Institution1 address\\
-{\tt\small firstauthor@i1.org}
+\author{Louis Henkel\\
+ENSEIRB-MATMECA\\
+{\tt\small louis.henkel@bordeaux-inp.fr}
 % For a paper whose authors are all at the same institution,
 % omit the following lines up until the closing ``}''.
 % Additional authors and addresses can be added with ``\and'',
 % just like the second author.
 % To save space, use either the email address or home page, not both
 \and
-Second Author\\
-Institution2\\
-First line of institution2 address\\
-{\tt\small secondauthor@i2.org}
+Noah Forest\\
+ENSEIRB-MATMECA\\
+{\tt\small nforest001@bordeaux-inp.fr}
+\and
+Yoann Moresco\\
+ENSEIRB-MATMECA\\
+{\tt\small ymoresco@bordeaux-inp.fr}
 }
 
 \begin{document}
 \maketitle
+
+\begin{abstract}
+
+\end{abstract}
+\section{Introduction}
+
+La colorisation automatique d’images en niveaux de gris demeure un problème complexe de vision par ordinateur. Une même intensité peut correspondre à plusieurs couleurs plausibles, et le contexte visuel ne suffit pas toujours à déterminer laquelle convient. Cette ambiguïté peut produire des résultats incohérents, notamment lorsque des objets voisins ou des régions sémantiquement distinctes reçoivent des teintes similaires. Dans les applications où la fidélité au choix de l’utilisateur est importante, une colorisation entièrement automatique ne permet donc pas toujours d’obtenir le résultat souhaité. \\
+La colorisation interactive offre une approche complémentaire : l’utilisateur fournit des indications localisées, par exemple sous la forme de clics associés à des couleurs, et le système propage ces choix aux régions correspondantes. Ces interactions sont peu coûteuses à produire et peuvent guider le modèle sans nécessiter l’annotation complète de l’image. Leur exploitation reste toutefois délicate : le modèle doit respecter les indications fournies tout en produisant des couleurs spatialement cohérentes et visuellement plausibles dans les zones non annotées. \\
+Dans ce travail, nous étudions une méthode de colorisation interactive fondée sur une architecture U-Net. Le réseau reçoit l’image en niveaux de gris ainsi qu’une représentation spatiale des clics de l’utilisateur, puis prédit une image colorisée. La structure encodeur-décodeur du U-Net permet de combiner des caractéristiques visuelles de haut niveau avec des informations spatiales détaillées, tandis que les clics apportent des contraintes explicites sur les couleurs attendues. Nous évaluons l’approche en examinant la qualité des colorisations et leur sensibilité au nombre et à la position des interactions, afin de déterminer dans quelle mesure ces indications améliorent le contrôle de l’utilisateur et la cohérence des résultats. \\
+Le reste de cet article est organisé comme suit. La section~\ref{sec:related} présente les travaux associés à la colorisation d’images et aux méthodes interactives. La section~\ref{sec:approach} décrit l’approche proposée, notamment l’architecture U-Net et l’intégration des clics de l’utilisateur. La section~\ref{sec:results} présente les résultats expérimentaux et leur discussion. Enfin, la section~\ref{sec:conclusion} conclut l’article et évoque des pistes de recherche futures.
+
+\section{Travaux assiciés}
+\label{sec:related}
+
+Les méthodes de colorisation d’images peuvent être regroupées selon la manière
+dont elles déterminent les couleurs à attribuer à l’image : à partir
+d’indications fournies par l’utilisateur, par prédiction automatique ou par
+des mécanismes d’apprentissage adversarial. Ces approches cherchent à produire
+des colorisations plausibles, mais diffèrent par le niveau de contrôle offert
+à l’utilisateur et par les informations mobilisées par le modèle. \\
+Les méthodes interactives s’appuient sur des indications localisées, telles
+que des clics associés à des couleurs, pour guider la colorisation de régions
+précises. Le modèle doit propager ces contraintes aux zones voisines tout en
+préservant la cohérence globale de l’image. Les références fournies ici ne
+décrivent toutefois pas directement une méthode fondée sur des clics
+utilisateur ; elles portent sur des approches automatiques ou guidées par des
+exemples. Elles permettent néanmoins de situer ces approches par rapport à
+l’objectif d’une colorisation contrôlable. \\
+La colorisation automatique vise à prédire les couleurs à partir de l’image
+en niveaux de gris, sans intervention explicite de l’utilisateur. Zhang,
+Isola et Efros proposent une méthode d’apprentissage profond qui traite la
+colorisation comme une prédiction multimodale : plutôt que de rechercher une
+unique solution moyenne, le modèle peut produire des colorisations plus
+variées et visuellement plausibles \cite{zhang2016colorful}. Cette formulation
+répond à l’ambiguïté inhérente au problème, car plusieurs couleurs peuvent
+convenir à un même contenu en niveaux de gris. \\
+Une autre famille de méthodes utilise les réseaux antagonistes génératifs
+(GAN) afin d’encourager la production de résultats réalistes. ChromaGAN
+associe cet apprentissage adversarial à une distribution de classes
+sémantiques, de manière à exploiter le contenu reconnu dans l’image pour
+orienter la prédiction des couleurs \cite{vitoria2020chromagan}. Contrairement
+à une méthode guidée par des clics, cette approche repose principalement sur
+les représentations apprises par le modèle et sur les indices sémantiques de
+l’image. \\
+Enfin, la colorisation par exemplar consiste à utiliser une image de référence
+pour guider le transfert des couleurs vers l’image cible. Carrillo, Clément
+et Bugeau proposent une méthode fondée sur un mécanisme de super-attention
+pour exploiter les correspondances entre l’image à coloriser et l’exemple
+\cite{carrillo2022superattention}. Cette approche fournit un autre type de
+contrôle que les clics : la couleur est guidée par une référence visuelle
+plutôt que par des indications ponctuelles. \\
+Ces travaux illustrent ainsi plusieurs stratégies complémentaires : la
+prédiction automatique, l’apprentissage adversarial et le guidage par une
+référence. L’approche étudiée dans cet article se distingue en intégrant des
+clics utilisateur au modèle U-Net, afin de combiner la capacité de
+généralisation d’un réseau convolutionnel avec des contraintes locales
+explicites.
+
+\section{Approche Proposée}
+\label{sec:approach}
+
+Nous entrainons une model de type UNet \cite{}
+
+\section{Resultats et discussions}
+\label{sec:results}
+
+\section{Conclusion}
+\label{sec:conclusion}
+
 {
     \small
     \bibliographystyle{ieeenat_fullname}
