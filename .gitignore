@@ -4,3 +4,12 @@ data/
 **/.ipynb_checkpoints
 .vscode/
 .env
+
+reports/*.aux
+reports/*.bbl
+reports/*.blg
+reports/*fdb_latexmk
+reports/*.fls
+reports/*.log
+reports/*.out
+reports/*synctex.gz
