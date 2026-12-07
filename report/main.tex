@@ -41,10 +41,35 @@ ENSEIRB-MATMECA\\
 \end{abstract}
 \section{Introduction}
 
-La colorisation automatique d’images en niveaux de gris demeure un problème complexe de vision par ordinateur. Une même intensité peut correspondre à plusieurs couleurs plausibles, et le contexte visuel ne suffit pas toujours à déterminer laquelle convient. Cette ambiguïté peut produire des résultats incohérents, notamment lorsque des objets voisins ou des régions sémantiquement distinctes reçoivent des teintes similaires. Dans les applications où la fidélité au choix de l’utilisateur est importante, une colorisation entièrement automatique ne permet donc pas toujours d’obtenir le résultat souhaité. \\
-La colorisation interactive offre une approche complémentaire : l’utilisateur fournit des indications localisées, par exemple sous la forme de clics associés à des couleurs, et le système propage ces choix aux régions correspondantes. Ces interactions sont peu coûteuses à produire et peuvent guider le modèle sans nécessiter l’annotation complète de l’image. Leur exploitation reste toutefois délicate : le modèle doit respecter les indications fournies tout en produisant des couleurs spatialement cohérentes et visuellement plausibles dans les zones non annotées. \\
-Dans ce travail, nous étudions une méthode de colorisation interactive fondée sur une architecture U-Net. Le réseau reçoit l’image en niveaux de gris ainsi qu’une représentation spatiale des clics de l’utilisateur, puis prédit une image colorisée. La structure encodeur-décodeur du U-Net permet de combiner des caractéristiques visuelles de haut niveau avec des informations spatiales détaillées, tandis que les clics apportent des contraintes explicites sur les couleurs attendues. Nous évaluons l’approche en examinant la qualité des colorisations et leur sensibilité au nombre et à la position des interactions, afin de déterminer dans quelle mesure ces indications améliorent le contrôle de l’utilisateur et la cohérence des résultats. \\
-Le reste de cet article est organisé comme suit. La section~\ref{sec:related} présente les travaux associés à la colorisation d’images et aux méthodes interactives. La section~\ref{sec:approach} décrit l’approche proposée, notamment l’architecture U-Net et l’intégration des clics de l’utilisateur. La section~\ref{sec:results} présente les résultats expérimentaux et leur discussion. Enfin, la section~\ref{sec:conclusion} conclut l’article et évoque des pistes de recherche futures.
+La colorisation automatique d’images en niveaux de gris demeure un problème
+complexe de vision par ordinateur. Une même intensité peut correspondre à
+plusieurs couleurs plausibles, et le contexte visuel ne suffit pas toujours
+à déterminer laquelle convient. Cette ambiguïté peut produire des résultats
+incohérents, notamment lorsque des objets voisins ou des régions sémantiquement
+distinctes reçoivent des teintes similaires. Dans les applications où la fidélité
+au choix de l’utilisateur est importante, une colorisation entièrement automatique
+ne permet donc pas toujours d’obtenir le résultat souhaité. \\
+La colorisation interactive offre une approche complémentaire : l’utilisateur fournit
+des indications localisées, par exemple sous la forme de clics associés à des couleurs,
+et le système propage ces choix aux régions correspondantes. Ces interactions sont peu
+coûteuses à produire et peuvent guider le modèle sans nécessiter l’annotation complète
+de l’image. Leur exploitation reste toutefois délicate : le modèle doit respecter les
+indications fournies tout en produisant des couleurs spatialement cohérentes et visuellement
+plausibles dans les zones non annotées. \\
+Dans ce travail, nous étudions une méthode de colorisation interactive fondée sur une architecture
+U-Net. Le réseau reçoit l’image en niveaux de gris ainsi qu’une représentation spatiale des clics
+de l’utilisateur, puis prédit une image colorisée. La structure encodeur-décodeur du U-Net permet
+de combiner des caractéristiques visuelles de haut niveau avec des informations spatiales détaillées,
+tandis que les clics apportent des contraintes explicites sur les couleurs attendues. Nous
+évaluons l’approche en examinant la qualité des colorisations et leur sensibilité au nombre
+et à la position des interactions, afin de déterminer dans quelle mesure ces indications
+améliorent le contrôle de l’utilisateur et la cohérence des résultats. \\
+Le reste de cet article est organisé comme suit. La section~\ref{sec:related} présente les
+travaux associés à la colorisation d’images et aux méthodes interactives. La
+section~\ref{sec:approach} décrit l’approche proposée, notamment l’architecture U-Net
+et l’intégration des clics de l’utilisateur. La section~\ref{sec:results} présente les
+résultats expérimentaux et leur discussion. Enfin, la section~\ref{sec:conclusion}
+conclut l’article et évoque des pistes de recherche futures.
 
 \section{Travaux assiciés}
 \label{sec:related}
@@ -96,7 +121,17 @@ explicites.
 \section{Approche Proposée}
 \label{sec:approach}
 
-Nous entrainons une model de type UNet \cite{}
+Nous entrainons une model de type UNet \cite{} pour predire la couleur d'une image
+basée sur les valeurs de gris de l'image et les entrées de l'utilisateur. Dans la
+partie~\ref{subsec:objectif} nous decrivons l'objectif du reseaux, puis dans la
+partie~\ref{subsec:architecture} nous derivons notre architecture.
+
+\subsection{Comment colorisée}
+\label{subsec:objectif}
+
+
+\subsection{Architecture}
+\label{subsec:architecture}
 
 \section{Resultats et discussions}
 \label{sec:results}
