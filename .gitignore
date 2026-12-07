@@ -13,3 +13,8 @@ report/*.fls
 report/*.log
 report/*.out
 report/*synctex.gz
+report/_latex_output
+report/_latex_aux
+
+docs/*
+
