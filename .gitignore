@@ -5,11 +5,11 @@ data/
 .vscode/
 .env
 
-reports/*.aux
-reports/*.bbl
-reports/*.blg
-reports/*fdb_latexmk
-reports/*.fls
-reports/*.log
-reports/*.out
-reports/*synctex.gz
+report/*.aux
+report/*.bbl
+report/*.blg
+report/*fdb_latexmk
+report/*.fls
+report/*.log
+report/*.out
+report/*synctex.gz
