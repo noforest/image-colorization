@@ -121,15 +121,24 @@ explicites.
 \section{Approche Proposée}
 \label{sec:approach}
 
-Nous entrainons une model de type UNet \cite{} pour predire la couleur d'une image
-basée sur les valeurs de gris de l'image et les entrées de l'utilisateur. Dans la
-partie~\ref{subsec:objectif} nous decrivons l'objectif du reseaux, puis dans la
-partie~\ref{subsec:architecture} nous derivons notre architecture.
+Nous entrainons une model de type UNet \cite{ronneberger2015unetconvolutionalnetworksbiomedical}
+pour predire la couleur d'une image basée sur les valeurs de gris de l'image
+et les entrées de l'utilisateur. Dans la partie~\ref{subsec:objectif} nous
+decrivons l'objectif du reseaux, puis dans la partie~\ref{subsec:architecture}
+nous derivons notre architecture.
 
-\subsection{Comment colorisée}
+\subsection{Comment coloriser}
 \label{subsec:objectif}
 
-
+L'entrée dans notre model sont les images de gris $X_L \in \R^{H \times W \times 1}$,
+les hints de couleurs $X_{ab} \in  \R^{H \times W \times 2}$ et un masque
+$X_m \in \{0, 1\}^{H \times W \times 1}$. La matrice $X_{L}$ est représente la luminessences
+ou la valeur \emph{L} dans l'espace couleur CIE \textit{Lab}. La matrice $X_{ab}$ représente les
+canaux \emph{ab} et donc la couleur de l'image. À l'entrée du model, le matrice $X_{ab}$ est
+sparce. Les valeurs differentes à zero représentent la véritée de train ou les couleurs données
+de l'utilisateur à l'inférence. Le masque $X_m$ montre pour quelles pixels une couleur de terrain
+est donnée dans la matrice $X_{ab}$. La sortie du model est $\hat Y \in \R^{H \times W \times 2}$,
+l'estimation des canaux \emph{ab} de l'image.
 \subsection{Architecture}
 \label{subsec:architecture}
 
