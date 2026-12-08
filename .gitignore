@@ -5,6 +5,7 @@ data/
 .vscode/
 .env
 
+report/*.pdf
 report/*.aux
 report/*.bbl
 report/*.blg
