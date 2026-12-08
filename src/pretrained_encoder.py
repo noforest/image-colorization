@@ -235,7 +235,7 @@ def main():
         valid_loader = DataLoader(
             valid_dataset, batch_size=8, shuffle=False, num_workers=0
         )
-        train_model(model, train_loader, valid_loader, device, epochs=20)
+        train_model(model, train_loader, valid_loader, device, epochs=50)
 
 if __name__ == "__main__":
     main()
