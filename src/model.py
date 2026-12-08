@@ -47,20 +47,34 @@ class UNet(nn.Module):
     - cf: https://github.com/uygarkurt/UNet-PyTorch/blob/main/unet.py
     [essayer de le refaire comme un grand ouaaaaaaai]
     """
-    def __init__(self, in_channels=4):
+    def __init__(self, in_channels=4, n_layers=4):
 
         super().__init__()
+        self.n_layers = n_layers
+
         self.downconv1 = DownConv(in_channels, 64)
         self.downconv2 = DownConv(64, 128)
         self.downconv3 = DownConv(128, 256)
         self.downconv4 = DownConv(256, 512)
 
-        self.bottle_neck = DoubleConv(512, 1024)
+        if n_layers == 5:
+            self.downconv5 = DownConv(512, 1024)
 
-        self.upconv4 = UpConv(1024, 512)
-        self.upconv3 = UpConv(512, 256)
-        self.upconv2 = UpConv(256, 128)
-        self.upconv1 = UpConv(128, 64)
+            self.bottle_neck = DoubleConv(1024, 2048)
+
+            self.upconv5 = UpConv(2048, 1024)
+            self.upconv4 = UpConv(1024, 512)
+            self.upconv3 = UpConv(512, 256)
+            self.upconv2 = UpConv(256, 128)
+            self.upconv1 = UpConv(128, 64)
+
+        else :
+            self.bottle_neck = DoubleConv(512, 1024)
+
+            self.upconv4 = UpConv(1024, 512)
+            self.upconv3 = UpConv(512, 256)
+            self.upconv2 = UpConv(256, 128)
+            self.upconv1 = UpConv(128, 64)
 
 
         self.out = nn.Conv2d(64, out_channels=2, kernel_size=1) # nb de classes = 2 ==> couleurs a, b
@@ -72,12 +86,25 @@ class UNet(nn.Module):
         down3, p3 = self.downconv3(p2)
         down4, p4 = self.downconv4(p3)
 
-        b = self.bottle_neck(p4)
+        if self.n_layers == 5:
+            down5, p5 = self.downconv5(p4)
 
-        up4 = self.upconv4(b, down4)
-        up3 = self.upconv3(up4, down3)
-        up2 = self.upconv2(up3, down2)
-        up1 = self.upconv1(up2, down1)
+            b = self.bottle_neck(p5)
+
+            up5 = self.upconv5(b, down5)
+            up4 = self.upconv4(b, down4)
+            up3 = self.upconv3(up4, down3)
+            up2 = self.upconv2(up3, down2)
+            up1 = self.upconv1(up2, down1)
+
+        else:
+
+            b = self.bottle_neck(p4)
+
+            up4 = self.upconv4(b, down4)
+            up3 = self.upconv3(up4, down3)
+            up2 = self.upconv2(up3, down2)
+            up1 = self.upconv1(up2, down1)
 
         out = self.out(up1)
         return self.activation(out)

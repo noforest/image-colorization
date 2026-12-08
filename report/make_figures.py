@@ -6,13 +6,13 @@ Lancer depuis la racine du dépôt : python report/make_figures.py [--history mo
 - exemples A/B : inférence des modèles A et B (data/model_weights) sur data/colored/test/0853x2.png avec
   show_image, en clics automatiques puis avec les clics de clicks/0853x2.json. Figures complètes
   sauvées dans data/image_saved/, panneaux séparés dans report/figures/.
-- MSE/L1 : panneaux découpés dans les captures de presentation/slides_based_on_google_slides.pptx.
+- MSE/L1 : même chose sur data/colored/test/0852x2.png avec les 10 clics automatiques, modèle 7
+  (perte MSE) contre modèle 5 = A (perte L1), entraînés de la même façon.
 - metriques : panneaux découpés dans presentation/figures/metriques.png.
 - courbes du modèle B : tracées depuis son historique d'entraînement (format de UNet.fit()),
   data/model_weights/6_model_div2k_imagenet_1205-1638_history.json par défaut.
 """
 import argparse
-import io as pyio
 import json
 import sys
 from pathlib import Path
@@ -23,7 +23,6 @@ import matplotlib.pyplot as plt
 from matplotlib.patches import FancyBboxPatch, Rectangle
 import numpy as np
 from PIL import Image
-from pptx import Presentation
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
@@ -155,12 +154,6 @@ def panels(img, min_frac=0.5, min_gap=6):
     return [img.crop((r[0], top, r[-1] + 1, bottom)) for r in runs if len(r) > 20]
 
 
-def slide_images(pptx, slide_no):
-    shapes = [s for s in Presentation(pptx).slides[slide_no - 1].shapes if s.shape_type == 13]
-    shapes.sort(key=lambda s: (s.top, s.left))
-    return [Image.open(pyio.BytesIO(s.image.blob)) for s in shapes]
-
-
 def to_pil(rgb):
     return Image.fromarray((np.clip(rgb, 0, 1) * 255).astype(np.uint8) if rgb.dtype != np.uint8 else rgb)
 
@@ -174,7 +167,12 @@ def with_circles(img, clicks, r=30):
     return img
 
 
-def fig_exemples(image="0853x2.png"):
+def fig_exemples(image, weights, modes, prefix):
+    """Inférence de chaque modèle de weights ({nom: fichier .pt}) sur data/colored/test/<image>.
+
+    modes : ("auto", True) pour les 10 clics automatiques, ("user", False) pour clicks/<image>.json.
+    Panneaux sauvés en <prefix>_orig, <prefix>_<mode>_in (clics entourés), <prefix>_<mode>_<nom>.
+    """
     import torch
     from model import UNet
     from scripts.show_model import show_image
@@ -182,26 +180,21 @@ def fig_exemples(image="0853x2.png"):
     path = ROOT / "data" / "colored" / "test" / image
     saved = ROOT / "data" / "image_saved"
     saved.mkdir(parents=True, exist_ok=True)
-    weights = {"A": "5_model_div2k_1203-1937.pt", "B": "6_model_div2k_imagenet_1205-1638.pt"}
     for name, w in weights.items():
         model = UNet(in_channels=4).to(device)
         model.load_state_dict(torch.load(ROOT / "data" / "model_weights" / w, map_location=device))
-        for mode, test in (("auto", True), ("user", False)):
+        for mode, test in modes:
             stem = f"{Path(image).stem}_{mode}_{name}_figure"
             (orig, inp, pred), clicks = show_image(model, path, device, test=test, show_hints=True,
                                                     save_path=saved / f"{stem}.png")
             for key, im in (("orig", to_pil(orig)), (f"{mode}_in", with_circles(to_pil(inp), clicks)),
                             (f"{mode}_{name}", to_pil(pred))):
-                im.save(FIG / f"ex_{key}.png")
+                im.save(FIG / f"{prefix}_{key}.png")
                 im.save(saved / f"{Path(image).stem}_{key}.png")
 
 
 def fig_panels():
-    pptx = ROOT / "presentation" / "slides_based_on_google_slides.pptx"
-    mse, l1 = slide_images(pptx, 18)
-    m_orig, m_in, m_pred = panels(mse)
-    _, _, l1_pred = panels(l1)
-    out = {"loss_orig": m_orig, "loss_in": m_in, "loss_mse": m_pred, "loss_l1": l1_pred}
+    out = {}
     for name, p in zip(["met_ref", "met_bruit", "met_flou", "met_decal"],
                        panels(Image.open(ROOT / "presentation" / "figures" / "metriques.png"))):
         out[name] = p
@@ -219,5 +212,8 @@ if __name__ == "__main__":
     fig_champ_receptif()
     fig_courbes(args.history)
     fig_panels()
-    fig_exemples()
+    fig_exemples("0853x2.png", {"A": "5_model_div2k_1203-1937.pt", "B": "6_model_div2k_imagenet_1205-1638.pt"},
+                 (("auto", True), ("user", False)), prefix="ex")
+    fig_exemples("0852x2.png", {"mse": "7_model_div2k_MSE_1206-1626.pt", "l1": "5_model_div2k_1203-1937.pt"},
+                 (("auto", True),), prefix="loss")
     print("figures écrites dans", FIG)

@@ -571,16 +571,20 @@ suffit seule, et nous les lisons ensemble avec les images.
   \newcommand{\lo}[1]{\includegraphics[width=0.235\textwidth]{#1}}
   \begin{tabular}{cccc}
     Original & Entrée : gris et clics & Perte MSE & Perte L1 \\
-    \lo{loss_orig.png} & \lo{loss_in.png} & \lo{loss_mse.png} & \lo{loss_l1.png} \\
+    \lo{loss_orig.png} & \lo{loss_auto_in.png} & \lo{loss_auto_mse.png} & \lo{loss_auto_l1.png} \\
   \end{tabular}
-  \caption{Image 0852 du test avec ses 10 clics automatiques, réseau entraîné
-    avec la MSE puis avec la L1. Les croix rouges marquent les clics.}
+  \caption{Image 0852 du test avec ses 10 clics automatiques, entourés en
+    rouge sur l'entrée. Le même U-Net, entraîné sur DIV2K avec la MSE puis avec
+    la L1 (modèle A). Les prédictions sont montrées sans annotation.}
   \label{fig:mse}
 \end{figure}
 
-Avec la MSE, la prédiction est presque grise. Avec la L1, elle garde une
-teinte chaude, encore terne mais plus proche de l'original.
-\TODO{Les slides disaient que la MSE donnait des couleurs « saturées ».
-Vérifier sur d'autres images avant de garder cette annexe.}
+Avec la MSE, la prédiction est presque grise, à part de petites taches
+rougeâtres sous certains clics alors que les couleurs cliquées sont presque
+neutres. Avec la L1, elle garde une teinte chaude, encore terne mais plus
+proche de l'original. La saturation moyenne $|ab|$ de l'image vaut 3,6 avec la
+MSE et 4,7 avec la L1, contre 7,8 pour l'original.
+\TODO{Constaté sur cette image seulement. Les slides disaient que la MSE
+donnait des couleurs « saturées » : vérifier sur d'autres images de test.}
 
 \end{document}
