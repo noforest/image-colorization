@@ -71,11 +71,12 @@ class PadToMultiple(transforms.Pad):
 
 
 class MyDataset(Dataset):
-    def __init__(self, image_paths, split="train", n_aug=0, click_user=None, n_clicks=10, p_geom=1/8):
+    def __init__(self, image_paths, split="train", n_aug=0, click_user=None, n_clicks=10, p_geom=1/8, click_colors=None):
         self.image_paths = image_paths
         self.n_aug = n_aug
         self.split = split
         self.click_user = click_user  # inférence : clics de l'utilisateur [(y, x), ...]
+        self.click_colors = click_colors
         self.n_clicks = n_clicks      # test : nombre de clics auto
         self.p_geom = p_geom          # train / valid : paramètre de la géométrique
 
@@ -142,6 +143,7 @@ class MyDataset(Dataset):
 
         ab = torch.cat([img_A, img_B], dim=0)
         _, H, W = img_L.shape
+        colors = None   # None = moyenne de la vérité sous chaque clic (train / valid / auto_clicks)
 
         # clics à l'inférence / test
         if self.click_user is not None or self.split == "test":
@@ -151,6 +153,9 @@ class MyDataset(Dataset):
             h_r, w_r = resized_shape(H0, W0)
             points = [(min(int(y * h_r / H0), h_r - 1), min(int(x * w_r / W0), w_r - 1))
                       for y, x in points]
+
+            if self.click_user is not None and self.click_colors is not None:
+                colors = [None if c is None else (c[0] / 110.0, c[1] / 110.0) for c in self.click_colors]
 
         # clics dans le train / validation
         else:
@@ -165,7 +170,7 @@ class MyDataset(Dataset):
             idx = torch.randperm(H * W, generator=g)[:n]
             points = torch.stack([idx // W, idx % W], dim=1).tolist()
 
-        ab_hint, masque = make_hints(ab, points)   # carrés 7x7 de couleur moyenne + masque
+        ab_hint, masque = make_hints(ab, points, colors=colors)   # carrés 7x7 de couleur moyenne + masque
         x = torch.cat([img_L, ab_hint, masque], dim=0)
 
         return x, torch.cat([img_A, img_B], dim=0)

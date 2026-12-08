@@ -5,6 +5,7 @@ import argparse
 from model import UNet, MODEL_SAVE_PATH
 import torch
 from scripts.show_model import show_image, show_metrics
+from scripts.interactive import interactive_colorize
 import sys
 from utils import seed_everything
 from IPython import get_ipython
@@ -19,6 +20,7 @@ if __name__ == "__main__":
     parser.add_argument("--test", action="store_true", help="Tester notre modèle avec les métriques PSNR, SSIM, LPIPS")
     parser.add_argument("--imagenet", action="store_true", help="avec --retrain : ajoute les images ImageNet (data/imagenet/train) au train")
     parser.add_argument("--overfit", type=int, metavar="N", help="test de bon fonctionnement : apprendre par coeur les N premières images du train puis les afficher")
+    parser.add_argument("--interactive", action="store_true", help="interface : clic + ColorPicker, prédiction mise à jour à chaque clic (avec --image)")
     parser.add_argument("--fifth_layer", action="store_true", help="Active l'entraînement avec 5 couches -- option utilisable que pour train le modèle")
 
     if "ipykernel" in sys.modules:
@@ -26,9 +28,9 @@ if __name__ == "__main__":
         # Le mode widget (ipympl) n'est activé que dans pick_clicks, quand il faut cliquer sur l'image.
         get_ipython().run_line_magic("matplotlib", "inline")
         # args, _ = parser.parse_known_args(["--load-model", "data/model_weights/1_model20261117-1613.pt", "--image", "data/colored/test/0850x2.png"])  # TEST: tester image ici
-        args, _ = parser.parse_known_args(["--load-model", "data/model_weights/6_model_div2k_imagenet_1205-1638.pt", 
-                                           "--image", "data/colored/test/0850x2.png", "--test"])  # TEST: tester image ici
+        # args, _ = parser.parse_known_args(["--load-model", "data/model_weights/6_model_div2k_imagenet_1205-1638.pt", "--image", "data/colored/train/img_07998.jpg", "--test"])  # TEST: tester image ici
         # args, _ = parser.parse_known_args(["--overfit", "3"])  # TEST: tester image ici
+        args, _ = parser.parse_known_args(["--load-model", "data/model_weights/6_model_div2k_imagenet_1205-1638.pt", "--image", "data/colored/test/0851x2.png", "--interactive"])
     else:
         args, _ = parser.parse_known_args()
 
@@ -70,5 +72,8 @@ if __name__ == "__main__":
             image_path = ROOT_DIR / image_path
 
         # show_image(model, image_path, device)
-        show_image(model, image_path, device, test=args.test, show_hints=True)
+        if args.interactive:
+                    interactive_colorize(model, image_path, device)
+        else:
+            show_image(model, image_path, device, test=args.test, show_hints=True)
 # %%
