@@ -14,28 +14,62 @@ import random
 
 CLICKS_DIR = ROOT_DIR / "clicks"   # hors de data/ pour être versionné
 
-def make_hints(ab, points, s=3):
+def make_hints(ab, points, s=3, colors=None):
     """
     ab : (2, H, W) normalisé, points : [(y, x), ...]
-    Pose un patch (2s+1)x(2s+1) de la couleur moyenne autour de chaque point.
+    colors : None ou liste alignée sur points de (a, b) NORMALISÉS (/110) ou None.
+             None -> couleur moyenne de la vérité autour du point (comportement d'origine).
     Renvoie ab_hint (2, H, W) et masque (1, H, W).
     """
     _, H, W = ab.shape
     ab_hint = torch.zeros_like(ab)
     masque = torch.zeros(1, H, W)
-    for y, x in points:
-        y0, y1 = max(y - s, 0), min(y + s + 1, H)   # coupe le patch au bord de l'image
+    for i, (y, x) in enumerate(points):
+        y0, y1 = max(y - s, 0), min(y + s + 1, H)
         x0, x1 = max(x - s, 0), min(x + s + 1, W)
-        ab_hint[:, y0:y1, x0:x1] = ab[:, y0:y1, x0:x1].mean(dim=(1, 2), keepdim=True)
+        c = None if colors is None else colors[i]
+        if c is None:
+            ab_hint[:, y0:y1, x0:x1] = ab[:, y0:y1, x0:x1].mean(dim=(1, 2), keepdim=True)
+        else:
+            ab_hint[:, y0:y1, x0:x1] = torch.tensor(c, dtype=ab.dtype).view(2, 1, 1)
         masque[:, y0:y1, x0:x1] = 1
     return ab_hint, masque
-
 
 
 
 def clicks_file(image_path):
     return CLICKS_DIR / f"{Path(image_path).stem}.json"
 
+def rgb_to_ab(rgb):
+    """(r, g, b) en 0-255 -> (a, b) en unités Lab (non normalisées)."""
+    lab = color.rgb2lab(np.array(rgb, dtype=np.float64).reshape(1, 1, 3) / 255.0)
+    return float(lab[0, 0, 1]), float(lab[0, 0, 2])
+
+
+def load_clicks(image_path):
+    """
+    Renvoie (points, rgbs). Ancien format [y, x] -> rgb = None.
+    Nouveau format {"y":.., "x":.., "rgb":[r,g,b]}.
+    """
+    f = clicks_file(image_path)
+    if not f.exists():
+        return [], []
+    pts, rgbs = [], []
+    for p in json.loads(f.read_text()):
+        if isinstance(p, dict):
+            pts.append((int(p["y"]), int(p["x"])))
+            rgbs.append(p.get("rgb"))
+        else:
+            pts.append((int(p[0]), int(p[1])))
+            rgbs.append(None)
+    return pts, rgbs
+
+
+def save_clicks(image_path, points, rgbs):
+    CLICKS_DIR.mkdir(exist_ok=True)
+    data = [{"y": int(y), "x": int(x), "rgb": [int(v) for v in c]}
+            for (y, x), c in zip(points, rgbs)]
+    clicks_file(image_path).write_text(json.dumps(data))
 
 def pick_clicks(image_path, n=10):
     """
@@ -80,7 +114,7 @@ def get_clicks(image_path, n=10):
     """Renvoie les clics enregistrés, ou None si on vient de lancer la saisie dans Jupyter."""
     f = clicks_file(image_path)
     if f.exists():
-        return [tuple(p) for p in json.loads(f.read_text())]
+        return load_clicks(image_path)[0]
     if "ipykernel" in sys.modules:   # Jupyter : saisie non bloquante, on relancera après
         pick_clicks(image_path, n)
         return None
