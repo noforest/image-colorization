@@ -10,37 +10,45 @@ import torchvision.transforms.functional as F
 from hints import *
 from utils import add_copy_button
 
-def show_image(model, image_path, device, test=False, show_hints=False):
+def predict(model, image_path, clicks, colors=None, device="cpu", img_rgb=None):
+    """
+    clicks : [(y, x), ...] en coordonnées de l'image d'origine
+    colors : None ou [(a, b) Lab ou None, ...] aligné sur clicks
+    Renvoie (entrée avec clics en RGB, prédiction RGB, ab prédit pleine résolution (H, W, 2)).
+    """
+    if img_rgb is None:
+        img_rgb = io.imread(image_path)[..., :3]
+    L_orig = color.rgb2lab(img_rgb[..., :3])[..., 0:1].astype(np.float32)
 
-    img_rgb = io.imread(image_path)
-    L_orig = color.rgb2lab(img_rgb[..., :3])[..., 0:1].astype(np.float32)   # L pleine résolution (le Resize floute L)
+    x, _ = MyDataset([image_path], split="test", click_user=clicks, click_colors=colors)[0]
+    img_L = x[0:1]
 
-    # 1. Construction entrée sur cpu    (/!\ on peut pas convertir en numpy quand tenseur sur GPU)
+    x_in = denormalize_test_image(x[:-1], img_rgb.shape).permute(1, 2, 0).numpy()
+    x_in[..., 0:1] = L_orig
+    input_rgb = convert_to_rgb(x_in)
 
-    clicks = auto_clicks(image_path) if test else get_clicks(image_path)
-    if clicks is None:
-        print("Place les clics sur la figure, puis relance cette cellule (supprimer le JSON dans clicks/ pour refaire).")
-        return
-    x, _ = MyDataset([image_path], split="test", click_user=clicks)[0]   # [0] important ==> permet d'executer le __getitem__(index) où index vaut donc ici 0
-
-    img_L = x[0:1]                      # à garder pour le concat plus tard
-    x_wo_mask = x[:-1]
-    x_wo_mask = denormalize_test_image(x_wo_mask, img_rgb.shape).permute(1, 2, 0).numpy() # on permute car dans numpy ça doit être de la forme (H, W, channel_axis)
-    x_wo_mask[..., 0:1] = L_orig
-    x_wo_mask_rgb = convert_to_rgb(x_wo_mask)
-
-    # 2. Puis envoie de l'entrée sur GPU
     model.eval()
     with torch.no_grad():
-        x = x.unsqueeze(0).to(device)   # (B=*1*, C=4, H, W)    ==> on rajoute une dim de taille 1
-        y_hat = model(x)                # (B=1, C=2, H, W)
-        y_hat = y_hat.squeeze(0)        # (2, H, W)  ==> on enlève cette dim
+        y_hat = model(x.unsqueeze(0).to(device)).squeeze(0).cpu()
 
-    # 3. Concat 2 tenseurs sur CPU + GPU ==> tout mettre sur CPU
-    img_pred = torch.cat([img_L, y_hat.cpu()], dim=0)
-    img_pred = denormalize_test_image(img_pred, img_rgb.shape).permute(1, 2, 0).numpy()
-    img_pred[..., 0:1] = L_orig
-    img_pred_rgb = convert_to_rgb(img_pred)
+    pred = denormalize_test_image(torch.cat([img_L, y_hat], dim=0), img_rgb.shape).permute(1, 2, 0).numpy()
+    pred[..., 0:1] = L_orig
+    return input_rgb, convert_to_rgb(pred), pred[..., 1:3].copy()
+
+def show_image(model, image_path, device, test=False, show_hints=False):
+
+    img_rgb = io.imread(image_path)[..., :3]
+
+    if test:
+        clicks, colors = auto_clicks(image_path), None
+    else:
+        clicks = get_clicks(image_path)
+        if clicks is None:
+            print("Place les clics sur la figure, puis relance cette cellule (supprimer le JSON dans clicks/ pour refaire).")
+            return
+        colors = [None if c is None else rgb_to_ab(c) for c in load_clicks(image_path)[1]]
+
+    x_wo_mask_rgb, img_pred_rgb, _ = predict(model, image_path, clicks, colors, device, img_rgb)
 
     # 4. Tracer les 3 figures
     fig, axes = plt.subplots(1, 3, figsize=(15, 4))
