@@ -171,8 +171,13 @@ vers la médiane. Elle reste terne quand le réseau hésite, mais moins.
 \begin{figure}[t]
   \centering
   \includegraphics[width=\linewidth]{unet.png}
-  \caption{U-Net à quatre niveaux. Les tailles sont celles d'un crop
-    d'entraînement de $256 \times 256$.}
+  \caption{U-Net à quatre niveaux. Chaque boîte est un bloc de deux
+    convolutions $3 \times 3$ suivies d'une GroupNorm et d'une ReLU, avec son
+    nombre de canaux et la taille de ses cartes pour un crop de
+    $256 \times 256$. Flèches rouges : max pooling $2 \times 2$. Flèches vertes :
+    convolution transposée $2 \times 2$. Flèches grises : connexions de saut.
+    L'entrée a 4 canaux ($L$, $a$ et $b$ des clics, masque) et la sortie 2
+    canaux ($a$, $b$, après une tangente hyperbolique).}
   \label{fig:unet}
 \end{figure}
 
@@ -252,9 +257,10 @@ libre de la couleur.
 \begin{figure}[t]
   \centering
   \includegraphics[width=\linewidth]{champ_receptif.png}
-  \caption{Champ réceptif de 200 pixels autour d'un clic. En pleine
-    résolution il couvre une petite partie de la tasse, après réduction à
-    $256 \times 385$ il couvre presque toute l'image.}
+  \caption{Le carré rouge est le champ réceptif de 200 pixels autour d'un
+    clic (croix). À gauche, sur l'image en pleine résolution
+    ($678 \times 1020$), il couvre une petite partie de la tasse. À droite, sur
+    l'image réduite à $256 \times 385$, il en couvre presque tout.}
   \label{fig:rf}
 \end{figure}
 
@@ -368,7 +374,8 @@ dénormalisation) et non de l'apprentissage.
   \centering
   \includegraphics[width=\linewidth]{courbes_B.png}
   \caption{Courbes d'apprentissage du modèle B : perte L1 en entraînement et
-    en validation, puis PSNR, SSIM et LPIPS sur les 160 images de validation.}
+    en validation, puis PSNR, SSIM et LPIPS sur les 160 images de validation.
+    Le trait vertical marque l'epoch 75, dont les poids sont retenus.}
   \label{fig:courbes}
 \end{figure}
 
@@ -386,21 +393,18 @@ et les poids retenus sont ceux de l'epoch 75.
 
 \begin{figure*}[t]
   \centering
-  \begin{minipage}{0.49\textwidth}
-    \centering
-    \includegraphics[width=\linewidth]{auto_A.png}\\[2pt]
-    \includegraphics[width=\linewidth]{auto_B.png}\\
-    (a) Clics automatiques
-  \end{minipage}\hfill
-  \begin{minipage}{0.49\textwidth}
-    \centering
-    \includegraphics[width=\linewidth]{user_A.png}\\[2pt]
-    \includegraphics[width=\linewidth]{user_B.png}\\
-    (b) Clics placés par un utilisateur
-  \end{minipage}
-  \caption{Image 0853 du test. Dans chaque colonne, le modèle A est en haut et
-    le modèle B en bas. Chaque bande montre l'original, l'entrée avec les clics
-    et la prédiction, où les croix rouges marquent les clics.}
+  \setlength{\tabcolsep}{1.5pt}
+  \newcommand{\ex}[1]{\includegraphics[width=0.235\textwidth]{#1}}
+  \begin{tabular}{cccc}
+    Original & Entrée : gris et clics & Modèle A & Modèle B \\
+    \ex{ex_orig.png} & \ex{ex_auto_in.png} & \ex{ex_auto_A.png} & \ex{ex_auto_B.png} \\
+    & \multicolumn{3}{c}{(a) 10 clics automatiques} \\[3pt]
+    \ex{ex_orig.png} & \ex{ex_user_in.png} & \ex{ex_user_A.png} & \ex{ex_user_B.png} \\
+    & \multicolumn{3}{c}{(b) clics placés par un utilisateur, dont un sur la tête et un sur une feuille} \\
+  \end{tabular}
+  \caption{Image 0853 du test colorisée par les modèles A et B à partir des
+    mêmes clics. Sur l'entrée, chaque clic est un petit carré de couleur. Sur les
+    prédictions, les croix rouges marquent leur position.}
   \label{fig:exemples}
 \end{figure*}
 
@@ -525,17 +529,25 @@ UniColor. Retirer ensuite de ce paragraphe les pistes qui auront été testées.
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \clearpage
+\onecolumn
 \appendix
 
 \section{Ce que mesurent les métriques}
 \label{app:metriques}
 
-\begin{figure}[h]
+\begin{figure}[h!]
   \centering
-  \includegraphics[width=\linewidth]{metriques.png}
-  \caption{Une même image et trois dégradations. Le flou garde un bon PSNR
-    (27,7~dB) mais un mauvais LPIPS (0,388). Un décalage de 2 pixels fait
-    chuter le PSNR (21,9~dB) alors que le LPIPS reste presque nul (0,048).}
+  \setlength{\tabcolsep}{2pt}
+  \newcommand{\met}[1]{\includegraphics[width=0.235\textwidth]{#1}}
+  \begin{tabular}{cccc}
+    \met{met_ref.png} & \met{met_bruit.png} & \met{met_flou.png} & \met{met_decal.png} \\
+    Référence & Bruit gaussien & Flou gaussien & Décalage de 2 pixels \\
+    \small PSNR $\infty$, SSIM 1 & \small PSNR 22,1~dB, SSIM 0,37 & \small PSNR 27,7~dB, SSIM 0,80 & \small PSNR 21,9~dB, SSIM 0,58 \\
+    \small LPIPS 0 & \small LPIPS 0,468 & \small LPIPS 0,388 & \small LPIPS 0,048 \\
+  \end{tabular}
+  \caption{Une même image et trois dégradations, avec les trois métriques
+    calculées par rapport à la référence. PSNR et SSIM : plus haut est
+    meilleur. LPIPS : plus bas est meilleur.}
   \label{fig:metriques}
 \end{figure}
 
@@ -548,12 +560,16 @@ suffit seule, et nous les lisons ensemble avec les images.
 \section{Erreur quadratique et erreur absolue}
 \label{app:mse}
 
-\begin{figure}[h]
+\begin{figure}[h!]
   \centering
-  \includegraphics[width=\linewidth]{mse.png}\\[2pt]
-  \includegraphics[width=\linewidth]{l1.png}
-  \caption{Même image et mêmes clics, réseau entraîné avec la MSE (en haut)
-    puis avec la L1 (en bas).}
+  \setlength{\tabcolsep}{2pt}
+  \newcommand{\lo}[1]{\includegraphics[width=0.235\textwidth]{#1}}
+  \begin{tabular}{cccc}
+    Original & Entrée : gris et clics & Perte MSE & Perte L1 \\
+    \lo{loss_orig.png} & \lo{loss_in.png} & \lo{loss_mse.png} & \lo{loss_l1.png} \\
+  \end{tabular}
+  \caption{Image 0852 du test, mêmes clics, réseau entraîné avec la MSE puis
+    avec la L1. Les croix rouges marquent les clics.}
   \label{fig:mse}
 \end{figure}
 
