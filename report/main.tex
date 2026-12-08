@@ -49,7 +49,7 @@ centaine de pixels. Nous décrivons comment nous avons accordé le nombre de
 clics, la résolution de travail et le champ réceptif du réseau, et pourquoi
 nous avons remplacé la BatchNorm par la GroupNorm. Sur les 100 images de test
 de DIV2K avec 10 clics, ajouter 8000 images ImageNet à l'entraînement fait
-passer le PSNR de 23,5 à 25,1~dB et le LPIPS de 0,159 à 0,130.
+passer le PSNR de 23,5 à 25,1~dB et le LPIPS de 0,159 à 0,131.
 \todo{Nous comparons aussi notre modèle à UniColor, une méthode de l'état de
 l'art, et testons un encodeur ResNet34 pré-entraîné ainsi qu'un U-Net à cinq
 niveaux. Enfin, l'utilisateur peut choisir librement la couleur de chaque clic,
@@ -355,8 +355,8 @@ dénormalisation) et non de l'apprentissage.
     \toprule
     Modèle & Entraînement & PSNR\,$\uparrow$ & SSIM\,$\uparrow$ & LPIPS\,$\downarrow$ \\
     \midrule
-    A & DIV2K & 23,47 & 0,926 & 0,159 \\
-    B & DIV2K + ImageNet & \textbf{25,13} & \textbf{0,937} & \textbf{0,130} \\
+    A & DIV2K & 23,47 & 0,925 & 0,159 \\
+    B & DIV2K + ImageNet & \textbf{25,12} & \textbf{0,936} & \textbf{0,131} \\
     \midrule
     C (ResNet34) & \todo{?} & \todo{--} & \todo{--} & \todo{--} \\
     D (5 niveaux) & \todo{?} & \todo{--} & \todo{--} & \todo{--} \\
@@ -382,7 +382,7 @@ dénormalisation) et non de l'apprentissage.
 
 Le tableau~\ref{tab:resultats} donne les métriques sur les 100 images de test.
 B est meilleur que A sur les trois, avec 1,7~dB de PSNR en plus et un LPIPS qui
-passe de 0,159 à 0,130. Les deux modèles partagent l'architecture, les
+passe de 0,159 à 0,131. Les deux modèles partagent l'architecture, les
 hyperparamètres, la validation et les clics de test, et l'écart vient donc des
 8000 images ImageNet, plus variées que celles de DIV2K. Les courbes de B
 (figure~\ref{fig:courbes}) montrent une perte de validation qui baisse avec la
