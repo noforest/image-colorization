@@ -92,7 +92,7 @@ class UNet(nn.Module):
             b = self.bottle_neck(p5)
 
             up5 = self.upconv5(b, down5)
-            up4 = self.upconv4(b, down4)
+            up4 = self.upconv4(up5, down4)
             up3 = self.upconv3(up4, down3)
             up2 = self.upconv2(up3, down2)
             up1 = self.upconv1(up2, down1)

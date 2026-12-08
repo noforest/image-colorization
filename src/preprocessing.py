@@ -29,8 +29,8 @@ def denormalize_test_image(img_tensor: torch.Tensor, shape_original) -> torch.Te
     L  = (lab[0:1] + 1.0) * 50.0  # [0,100] <- [-1,1]
     ab = lab[1:3] * 110.0
 
-    - img_tensor a été redimensionnée par Resize(RESIZE) puis "arrondie" au multiple de 16
-    supérieur par PadToMultiple(16) ==> on enlève le padding puis on remet à la taille d'origine
+    - img_tensor a été redimensionnée par Resize(RESIZE) puis "arrondie" au multiple de 32
+    supérieur par PadToMultiple(32) ==> on enlève le padding puis on remet à la taille d'origine
     - shape_original est tirée d'un NDArray donc de la forme (H, W, ..)
     """
 
@@ -112,7 +112,7 @@ class MyDataset(Dataset):
         else:
             self.base_transform = transforms.Compose([
                 transforms.Resize(RESIZE),
-                PadToMultiple(16),      # 2^4 : 4 MaxPool dans le UNet
+                PadToMultiple(32),      # 2^5 : jusqu'à 5 MaxPool dans le UNet (marche aussi pour 4)
                 normalize,
                 ])
 
