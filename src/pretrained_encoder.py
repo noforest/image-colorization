@@ -11,10 +11,7 @@ import segmentation_models_pytorch as smp
 
 from preprocessing import MyDataset, C_TRAIN_PATH_IMAGES, C_TEST_PATH_IMAGES, IMAGENET_TRAIN_PATH, DATA_DIR
 
-CHECKPOINT = DATA_DIR / "checkpoints"
-
-CHECKPOINT.mkdir(exist_ok=True)
-
+CHECKPOINT = DATA_DIR / "checkpoints" / "lab_unet.pth"
 
 def build_model(device):
     model = smp.Unet(
