@@ -108,6 +108,9 @@ def train_model(model, train_loader, valid_loader, device, epochs=50, patience=1
                 target_rgb = lab_batch_to_rgb_tensor(x[:, 0:1], target_ab, device)
 
                 for pred_img, target_img in zip(pred_rgb, target_rgb):
+                    pred_img = pred_img.unsqueeze(0)
+                    target_img = target_img.unsqueeze(0)
+
                     psnr_metric.update(pred_rgb, target_rgb)
                     ssim_metric.update(target_img, pred_img)
                     lpips_metric.update(pred_rgb, target_rgb)
