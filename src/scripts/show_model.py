@@ -64,15 +64,18 @@ def show_image(model, image_path, device, test=False, show_hints=False):
         axes[i].set_title(titles[i], fontsize=9)
         axes[i].axis("off")
 
-        if i == 2 and show_hints:
+        if i == 1 and show_hints:   # ronds sur l'entrée, prédiction laissée propre
             ys, xs = zip(*clicks)
-            axes[i].plot(xs, ys, "r+", ms=12, mew=2)
+            axes[i].scatter(xs, ys, s=200, facecolors="none", edgecolors="red", linewidths=1.5)
 
     plt.suptitle(os.path.basename(image_path))
     fig.tight_layout()
 
+    if save_path is not None:
+        fig.savefig(save_path, dpi=150, bbox_inches="tight")
     plt.show()
     add_copy_button(fig)
+    return images, clicks
 
 
 def show_metrics(history):

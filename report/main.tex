@@ -11,18 +11,13 @@
 \definecolor{cvprblue}{rgb}{0.21,0.49,0.74}
 \usepackage[breaklinks,colorlinks,allcolors=cvprblue]{hyperref}
 
-%%%%%%%%% TITLE - PLEASE UPDATE
-\title{Colorisation d'image par clics}
+%%%%%%%%% TITLE
+\title{Colorisation d'images guidée par clics}
 
-%%%%%%%%% AUTHORS - PLEASE UPDATE
+%%%%%%%%% AUTHORS
 \author{Louis Henkel\\
 ENSEIRB-MATMECA\\
 {\tt\small louis.henkel@bordeaux-inp.fr}
-% For a paper whose authors are all at the same institution,
-% omit the following lines up until the closing ``}''.
-% Additional authors and addresses can be added with ``\and'',
-% just like the second author.
-% To save space, use either the email address or home page, not both
 \and
 Noah Forest\\
 ENSEIRB-MATMECA\\
@@ -36,117 +31,500 @@ ENSEIRB-MATMECA\\
 \begin{document}
 \maketitle
 
+
+% ===========================================
+% Peut être éviter de parler du GroupNorm
+% ===========================================
+
 \begin{abstract}
-
+Coloriser une image en niveaux de gris est un problème mal posé, car un même
+niveau de gris peut correspondre à beaucoup de couleurs. Nous laissons
+l'utilisateur lever l'ambiguïté en cliquant quelques points de l'image et en
+indiquant leur couleur. Un U-Net à quatre niveaux, entraîné de zéro, reçoit la
+luminance, les couleurs des clics et un masque, puis prédit les canaux de
+chrominance de l'espace Lab. La principale difficulté du projet a été la
+simulation des clics à l'entraînement. Tant qu'ils ne ressemblaient pas à ceux
+du test, le réseau les ignorait ou ne propageait leur couleur que sur une
+centaine de pixels. Nous décrivons comment nous avons accordé le nombre de
+clics, la résolution de travail et le champ réceptif du réseau, et pourquoi
+nous avons remplacé la BatchNorm par la GroupNorm. Sur les 100 images de test
+de DIV2K avec 10 clics, ajouter 8000 images ImageNet à l'entraînement fait
+passer le PSNR de 23,5 à 25,1~dB et le LPIPS de 0,159 à 0,131.
+\todo{Nous comparons aussi notre modèle à UniColor, une méthode de l'état de
+l'art, et testons un encodeur ResNet34 pré-entraîné ainsi qu'un U-Net à cinq
+niveaux. Enfin, l'utilisateur peut choisir librement la couleur de chaque clic,
+ce qui permet d'observer jusqu'où elle se propage. [Résultats chiffrés à
+ajouter.]}
 \end{abstract}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \section{Introduction}
+\label{sec:intro}
 
-La colorisation automatique d’images en niveaux de gris demeure un problème
-complexe de vision par ordinateur. Une même intensité peut correspondre à
-plusieurs couleurs plausibles, et le contexte visuel ne suffit pas toujours
-à déterminer laquelle convient. Cette ambiguïté peut produire des résultats
-incohérents, notamment lorsque des objets voisins ou des régions sémantiquement
-distinctes reçoivent des teintes similaires. Dans les applications où la fidélité
-au choix de l’utilisateur est importante, une colorisation entièrement automatique
-ne permet donc pas toujours d’obtenir le résultat souhaité. \\
-La colorisation interactive offre une approche complémentaire : l’utilisateur fournit
-des indications localisées, par exemple sous la forme de clics associés à des couleurs,
-et le système propage ces choix aux régions correspondantes. Ces interactions sont peu
-coûteuses à produire et peuvent guider le modèle sans nécessiter l’annotation complète
-de l’image. Leur exploitation reste toutefois délicate : le modèle doit respecter les
-indications fournies tout en produisant des couleurs spatialement cohérentes et visuellement
-plausibles dans les zones non annotées. \\
-Dans ce travail, nous étudions une méthode de colorisation interactive fondée sur une architecture
-U-Net. Le réseau reçoit l’image en niveaux de gris ainsi qu’une représentation spatiale des clics
-de l’utilisateur, puis prédit une image colorisée. La structure encodeur-décodeur du U-Net permet
-de combiner des caractéristiques visuelles de haut niveau avec des informations spatiales détaillées,
-tandis que les clics apportent des contraintes explicites sur les couleurs attendues. Nous
-évaluons l’approche en examinant la qualité des colorisations et leur sensibilité au nombre
-et à la position des interactions, afin de déterminer dans quelle mesure ces indications
-améliorent le contrôle de l’utilisateur et la cohérence des résultats. \\
-Le reste de cet article est organisé comme suit. La section~\ref{sec:related} présente les
-travaux associés à la colorisation d’images et aux méthodes interactives. La
-section~\ref{sec:approach} décrit l’approche proposée, notamment l’architecture U-Net
-et l’intégration des clics de l’utilisateur. La section~\ref{sec:results} présente les
-résultats expérimentaux et leur discussion. Enfin, la section~\ref{sec:conclusion}
-conclut l’article et évoque des pistes de recherche futures.
+La colorisation automatique d'images en niveaux de gris reste un problème
+difficile. Une même intensité peut correspondre à plusieurs couleurs
+plausibles, et le contexte ne suffit pas toujours à choisir la bonne : une
+voiture grise sur une vieille photo a pu être rouge comme bleue. Un modèle
+entièrement automatique tranche à la place de l'utilisateur, et quand il hésite
+il produit des couleurs moyennes et ternes~\cite{zhang2016colorful}.
 
-\section{Travaux assiciés}
+La colorisation interactive laisse l'utilisateur décider. Il place quelques
+clics sur l'image, associe une couleur à chacun, et le système propage ces
+couleurs au reste de l'image. Ces indications coûtent peu à produire, mais le
+modèle doit les respecter et les étendre jusqu'aux contours des objets, y
+compris loin des clics.
+
+Nous reprenons le cadre de Zhang \etal~\cite{zhang2017realtime} avec des moyens
+plus modestes : un U-Net~\cite{ronneberger2015unetconvolutionalnetworksbiomedical}
+entraîné de zéro sur quelques milliers d'images, là où Zhang \etal entraînent
+sur le million d'images d'ImageNet. Le réseau reçoit la luminance, une carte
+creuse des couleurs cliquées et un masque, et prédit la chrominance. Nos
+contributions portent surtout sur ce qui rend l'entraînement efficace avec peu
+de données :
+\begin{itemize}
+  \item une simulation des clics dont le nombre et la forme correspondent à
+    l'usage réel (section~\ref{subsec:clics}),
+  \item une résolution de travail choisie pour que le champ réceptif du réseau
+    couvre presque toute l'image (section~\ref{subsec:rf}),
+  \item le diagnostic de deux échecs, un réseau qui ignorait les clics et des
+    couleurs décalées par la BatchNorm (section~\ref{subsec:diagnostic}),
+  \item une comparaison entre un modèle entraîné sur DIV2K seul et un modèle
+    qui voit aussi 8000 images ImageNet (section~\ref{subsec:ab}),
+  \item \todo{l'apport d'un encodeur ResNet34 pré-entraîné et d'un cinquième
+    niveau dans le U-Net (sections~\ref{subsec:encodeur}
+    et~\ref{subsec:unet5}),}
+  \item \todo{une interface où l'utilisateur choisit la couleur de chaque clic,
+    pour étudier comment elle se propage (section~\ref{subsec:propagation}),}
+  \item \todo{une comparaison avec UniColor~\cite{huang2022unicolor}, méthode de
+    l'état de l'art (section~\ref{subsec:unicolor}).}
+\end{itemize}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Travaux associés}
 \label{sec:related}
 
-Les méthodes de colorisation d’images peuvent être regroupées selon la manière
-dont elles déterminent les couleurs à attribuer à l’image : à partir
-d’indications fournies par l’utilisateur, par prédiction automatique ou par
-des mécanismes d’apprentissage adversarial. Ces approches cherchent à produire
-des colorisations plausibles, mais diffèrent par le niveau de contrôle offert
-à l’utilisateur et par les informations mobilisées par le modèle. \\
-Les méthodes interactives s’appuient sur des indications localisées, telles
-que des clics associés à des couleurs, pour guider la colorisation de régions
-précises. Le modèle doit propager ces contraintes aux zones voisines tout en
-préservant la cohérence globale de l’image. Les références fournies ici ne
-décrivent toutefois pas directement une méthode fondée sur des clics
-utilisateur ; elles portent sur des approches automatiques ou guidées par des
-exemples. Elles permettent néanmoins de situer ces approches par rapport à
-l’objectif d’une colorisation contrôlable. \\
-La colorisation automatique vise à prédire les couleurs à partir de l’image
-en niveaux de gris, sans intervention explicite de l’utilisateur. Zhang,
-Isola et Efros proposent une méthode d’apprentissage profond qui traite la
-colorisation comme une prédiction multimodale : plutôt que de rechercher une
-unique solution moyenne, le modèle peut produire des colorisations plus
-variées et visuellement plausibles \cite{zhang2016colorful}. Cette formulation
-répond à l’ambiguïté inhérente au problème, car plusieurs couleurs peuvent
-convenir à un même contenu en niveaux de gris. \\
-Une autre famille de méthodes utilise les réseaux antagonistes génératifs
-(GAN) afin d’encourager la production de résultats réalistes. ChromaGAN
-associe cet apprentissage adversarial à une distribution de classes
-sémantiques, de manière à exploiter le contenu reconnu dans l’image pour
-orienter la prédiction des couleurs \cite{vitoria2020chromagan}. Contrairement
-à une méthode guidée par des clics, cette approche repose principalement sur
-les représentations apprises par le modèle et sur les indices sémantiques de
-l’image. \\
-Enfin, la colorisation par exemplar consiste à utiliser une image de référence
-pour guider le transfert des couleurs vers l’image cible. Carrillo, Clément
-et Bugeau proposent une méthode fondée sur un mécanisme de super-attention
-pour exploiter les correspondances entre l’image à coloriser et l’exemple
-\cite{carrillo2022superattention}. Cette approche fournit un autre type de
-contrôle que les clics : la couleur est guidée par une référence visuelle
-plutôt que par des indications ponctuelles. \\
-Ces travaux illustrent ainsi plusieurs stratégies complémentaires : la
-prédiction automatique, l’apprentissage adversarial et le guidage par une
-référence. L’approche étudiée dans cet article se distingue en intégrant des
-clics utilisateur au modèle U-Net, afin de combiner la capacité de
-généralisation d’un réseau convolutionnel avec des contraintes locales
-explicites.
+Zhang \etal~\cite{zhang2016colorful} traitent la colorisation automatique comme
+une classification. Pour chaque pixel, le réseau prédit une distribution sur
+l'espace $ab$ quantifié, ce qui évite les couleurs ternes d'une régression L2
+quand plusieurs couleurs sont plausibles.
 
-\section{Approche Proposée}
+D'autres méthodes laissent l'utilisateur guider le résultat. Carrillo
+\etal~\cite{carrillo2022superattention} transfèrent les couleurs d'une image de
+référence grâce à un mécanisme de super-attention entre l'image cible et
+l'exemple. Zhang \etal~\cite{zhang2017realtime} guident un réseau convolutif par
+des clics. L'entrée contient la luminance, une carte des couleurs indiquées et
+un masque binaire, et les clics sont simulés à l'entraînement en révélant la
+couleur moyenne de petits patchs tirés au hasard. Notre travail suit ce schéma.
+UniColor~\cite{huang2022unicolor} réunit plusieurs modes de contrôle (traits,
+image d'exemple, texte) dans un seul modèle. Chaque condition est d'abord
+convertie en points d'indice, puis un transformeur génère la couleur. \todo{C'est la
+méthode de l'état de l'art à laquelle nous nous comparons en
+section~\ref{subsec:unicolor}.}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Approche proposée}
 \label{sec:approach}
 
-Nous entrainons une model de type UNet \cite{ronneberger2015unetconvolutionalnetworksbiomedical}
-pour predire la couleur d'une image basée sur les valeurs de gris de l'image
-et les entrées de l'utilisateur. Dans la partie~\ref{subsec:objectif} nous
-decrivons l'objectif du reseaux, puis dans la partie~\ref{subsec:architecture}
-nous derivons notre architecture.
+Nous entraînons un U-Net à prédire la couleur d'une image à partir de sa
+luminance et des clics de l'utilisateur. La section~\ref{subsec:objectif}
+définit les entrées, la sortie et la perte, la section~\ref{subsec:architecture}
+décrit le réseau, puis les sections~\ref{subsec:clics} et~\ref{subsec:rf}
+expliquent comment nous simulons les clics et à quelle résolution le réseau
+travaille.
 
-\subsection{Comment coloriser}
+\subsection{Formulation}
 \label{subsec:objectif}
 
-L'entrée dans notre model sont les images de gris $X_L \in \R^{H \times W \times 1}$,
-les hints de couleurs $X_{ab} \in  \R^{H \times W \times 2}$ et un masque
-$X_m \in \{0, 1\}^{H \times W \times 1}$. La matrice $X_{L}$ est représente la luminessences
-ou la valeur \emph{L} dans l'espace couleur CIE \textit{Lab}. La matrice $X_{ab}$ représente les
-canaux \emph{ab} et donc la couleur de l'image. À l'entrée du model, le matrice $X_{ab}$ est
-sparce. Les valeurs differentes à zero représentent la véritée de train ou les couleurs données
-de l'utilisateur à l'inférence. Le masque $X_m$ montre pour quelles pixels une couleur de terrain
-est donnée dans la matrice $X_{ab}$. La sortie du model est $\hat Y \in \R^{H \times W \times 2}$,
-l'estimation des canaux \emph{ab} de l'image.
+Nous travaillons dans l'espace CIE Lab. Le canal $L$ contient la luminance,
+c'est-à-dire l'image en niveaux de gris, et les canaux $a$ (vert-rouge) et $b$
+(bleu-jaune) contiennent la couleur. La luminance est connue. Le réseau n'a donc
+que deux canaux à prédire, et la luminance d'origine est réutilisée telle quelle
+dans l'image finale.
+
+L'entrée du réseau a quatre canaux. $X_L \in \R^{H \times W \times 1}$ est la
+luminance. $X_{ab} \in \R^{H \times W \times 2}$ est une carte creuse, nulle
+partout sauf sous les clics, où elle contient la couleur indiquée. Le masque
+$X_m \in \{0, 1\}^{H \times W \times 1}$ vaut 1 sous les clics. Il distingue un
+clic de couleur grise, pour lequel $(a, b) = (0, 0)$, d'une absence de clic.
+Chaque clic couvre un carré de $7 \times 7$ pixels de l'image réduite
+(section~\ref{subsec:rf}), qui reçoit la couleur moyenne de la vérité terrain
+sur la même zone, à l'entraînement comme au test.
+La sortie $\hat Y \in \R^{H \times W \times 2}$ est l'estimation des canaux
+$ab$ sur toute l'image.
+
+Avant d'entrer dans le réseau, la luminance est ramenée dans $[-1, 1]$ par
+$(L - 50)/50$, et les canaux $ab$ sont divisés par 110. Une tangente
+hyperbolique en sortie garde $\hat Y$ dans le même intervalle. La perte est
+l'erreur absolue moyenne entre $\hat Y$ et la chrominance réelle $Y$, sur tous
+les pixels :
+\begin{equation}
+  \mathcal{L}(\hat Y, Y) = \frac{1}{2HW} \sum_{h, w, c}
+  \bigl| \hat Y_{h,w,c} - Y_{h,w,c} \bigr| .
+\end{equation}
+Nous avons aussi essayé l'erreur quadratique. Elle donnait des images presque
+grises (annexe~\ref{app:mse}), comme on l'attend d'une régression L2, qui tend
+vers la moyenne des couleurs plausibles~\cite{zhang2016colorful}. La L1 tend
+vers la médiane. Elle reste terne quand le réseau hésite, mais moins.
+
 \subsection{Architecture}
 \label{subsec:architecture}
 
-\section{Resultats et discussions}
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{unet.png}
+  \caption{U-Net à quatre niveaux. Chaque boîte est un bloc de deux
+    convolutions $3 \times 3$ suivies d'une GroupNorm et d'une ReLU, avec son
+    nombre de canaux et la taille de ses cartes pour un crop de
+    $256 \times 256$. Flèches rouges : max pooling $2 \times 2$. Flèches vertes :
+    convolution transposée $2 \times 2$. Flèches grises : skip connexions.
+    L'entrée a 4 canaux ($L$, $a$ et $b$ des clics, masque) et la sortie 2
+    canaux ($a$, $b$, après une tangente hyperbolique).}
+  \label{fig:unet}
+\end{figure}
+
+Le réseau est un U-Net à quatre niveaux (figure~\ref{fig:unet}). Chaque bloc
+enchaîne deux fois une convolution $3 \times 3$, une normalisation et une ReLU.
+L'encodeur divise la résolution par deux à chaque niveau avec un max pooling
+$2 \times 2$ et double le nombre de canaux, de 64 à 512, jusqu'à un goulot de
+1024 canaux à 1/16 de la résolution d'entrée. Le décodeur remonte avec des
+convolutions transposées $2 \times 2$ et concatène à chaque niveau la carte de
+l'encodeur de même taille. Ces connexions ramènent les détails fins de l'image,
+en particulier les contours, qui indiquent au décodeur où une couleur doit
+s'arrêter. Une convolution $1 \times 1$ produit les deux canaux de sortie. Le
+modèle compte 31 millions de paramètres. Avec quatre max pooling, les
+dimensions de l'image doivent être des multiples de 16. Au test, nous
+complétons l'image par réflexion jusqu'au multiple suivant et retirons ce bord
+en sortie. \todo{Nous testons aussi deux variantes de ce réseau : un encodeur
+ResNet34 pré-entraîné sur ImageNet à la place de
+l'encodeur appris de zéro (section~\ref{subsec:encodeur}), et un U-Net à cinq
+niveaux (section~\ref{subsec:unet5}).}
+
+La normalisation est une GroupNorm à 32 groupes. Notre
+première version utilisait la BatchNorm, qui
+normalise avec les statistiques du batch à l'entraînement, puis avec une
+moyenne mémorisée de ces statistiques en évaluation. Cette moyenne ne
+correspondait à aucune image et décalait les couleurs en mode évaluation
+(section~\ref{subsec:diagnostic}). La GroupNorm calcule ses statistiques sur
+l'image en cours dans les deux modes, quelle que soit la taille du batch.
+
+\subsection{Simulation des clics}
+\label{subsec:clics}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{clics.png}
+  \caption{Entrée du réseau. De gauche à droite : la luminance $X_L$, les
+    clics $X_{ab}$ (carrés $7 \times 7$ de la couleur moyenne réelle, entourés
+    en rouge) et le masque $X_m$.}
+  \label{fig:clics}
+\end{figure}
+
+Nous n'avons pas de vrais utilisateurs pendant l'entraînement. Comme Zhang
+\etal~\cite{zhang2017realtime}, nous simulons les clics à partir de l'image
+couleur : on tire des positions et on révèle au réseau la couleur moyenne d'un
+carré $7 \times 7$ autour de chacune (figure~\ref{fig:clics}). Le nombre de
+clics d'un crop d'entraînement vaut $n = 1 + G$, où $G$ suit une loi
+géométrique de paramètre $p = 1/8$. Un crop reçoit donc au moins un clic et
+huit en moyenne, à des positions tirées uniformément. En validation, les clics
+sont tirés de la même façon avec une graine fixe par image, pour que la perte
+reste comparable d'une epoch à l'autre.
+
+Nous sommes arrivés à cette règle après plusieurs essais. La première version
+révélait 1~\% des pixels, isolés, soit environ 650 pixels par crop. Le réseau
+recopiait alors les couleurs voisines en suivant bien les contours, mais
+rendait une image grise quand on ne lui donnait que quelques clics. Ont suivi
+une densité de pixels tirée selon une loi log-uniforme, puis un nombre de clics
+géométrique qui autorisait zéro clic. Avec cette dernière règle, un quart des
+crops n'avait aucun clic et la plupart en avaient un ou deux, soit 0,07~\% de
+la surface pour un carré $7 \times 7$. La perte se jouait presque entièrement
+loin des clics, et le réseau a appris à coloriser sans les regarder
+(section~\ref{subsec:diagnostic}). La règle finale exclut le cas sans clic et,
+avec la résolution de travail de la section~\ref{subsec:rf}, donne à peu près
+autant de clics par crop d'entraînement que par image de test.
+
+Le test demande des clics reproductibles. Nous segmentons l'image couleur avec
+l'algorithme de Felzenszwalb et Huttenlocher
+et plaçons un clic dans chacune des 10 plus grandes régions, au pixel le plus
+éloigné de son bord. Ce choix imite un utilisateur qui clique au milieu des
+grandes zones de couleur. À l'inférence, l'utilisateur place lui-même ses clics
+sur l'image grise (clic gauche pour ajouter, clic droit pour annuler). Dans la
+version actuelle, il choisit seulement la position, et la couleur est lue dans
+l'image d'origine. \todo{La section~\ref{subsec:propagation} revient sur le choix
+libre de la couleur.}
+
+\subsection{Champ réceptif et résolution de travail}
+\label{subsec:rf}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{champ_receptif.png}
+  \caption{Le carré rouge est le champ réceptif de 200 pixels autour d'un
+    clic (croix). À gauche, sur l'image en pleine résolution
+    ($678 \times 1020$), il couvre une petite partie de la tasse. À droite, sur
+    l'image réduite à $256 \times 385$, il en couvre presque tout.}
+  \label{fig:rf}
+\end{figure}
+
+Le champ réceptif est la zone de l'entrée dont dépend un pixel de sortie. Si
+aucun clic ne tombe dans cette zone, le pixel ne peut pas connaître la couleur
+choisie et le réseau prédit une couleur moyenne. Dans un U-Net, chaque
+convolution $3 \times 3$ agrandit le champ réceptif de deux fois le pas
+courant, et chaque max pooling double ce pas. Le calcul donne 96 pixels pour un
+U-Net à trois niveaux, notre première version, et 200 pixels à quatre niveaux.
+En pratique, l'influence d'un pixel décroît bien avant ce bord théorique.
+
+Les images de DIV2K font environ $678 \times 1020$ pixels, et même 200 pixels
+ne suffisent pas. Sur l'image 0850, un train en gare, un clic bleu sur un wagon
+long de 800 pixels colorait une tache d'environ 150 pixels de rayon, et le
+reste du wagon restait beige. En réduisant l'image d'un facteur 2 ou 3 avant de
+la donner au réseau, sans le réentraîner, le bleu couvrait tout le wagon, ce
+qui montre que le champ réceptif limitait la propagation.
+
+Le réseau travaille par conséquent à résolution réduite
+(figure~\ref{fig:rf}). Toutes les images sont redimensionnées pour que leur
+petit côté mesure 256 pixels, à l'entraînement comme au test. Une image de
+DIV2K devient une image d'environ $256 \times 385$, que le champ réceptif
+couvre presque entièrement. Un crop d'entraînement de $256 \times 256$ en
+contient alors les deux tiers, si bien que $n$ clics par crop correspondent à
+peu près à $n$ clics sur l'image entière. Les clics de l'utilisateur sont
+convertis dans les coordonnées de l'image réduite. En sortie, la chrominance
+prédite est ramenée à la taille d'origine par interpolation bilinéaire et
+recombinée avec la luminance en pleine résolution. La couleur varie lentement
+dans une image et les détails fins sont portés par la luminance, aussi cette
+remontée en résolution se voit très peu.
+
+Un cinquième niveau porterait le champ réceptif à environ 408 pixels, plus que
+la taille des crops d'entraînement. Nous ne l'avions pas entraîné pour cette
+raison. \todo{La section~\ref{subsec:unet5} teste ce choix.}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Protocole expérimental}
+\label{sec:protocole}
+
+\paragraph{Données.}
+Nous utilisons DIV2K~\cite{agustsson2017div2k} dans sa version réduite d'un
+facteur 2, avec des images d'environ $678 \times 1020$ pixels. Ses 800 images
+d'entraînement sont séparées en 640 images d'entraînement et 160 de validation
+avec une graine fixe. Les 100 images de validation officielles servent
+d'ensemble de test. Le modèle A est entraîné sur DIV2K seul. Le modèle B voit
+en plus 8000 images de l'ensemble d'entraînement
+d'ImageNet~\cite{russakovsky2015imagenet}, ajoutées à l'entraînement
+uniquement. La validation et le test restent les mêmes pour A et B, et seul le
+contenu de l'ensemble d'entraînement les distingue. \todo{Les modèles C
+(encodeur pré-entraîné) et D (cinq niveaux) suivent le même protocole. UniColor
+est évalué avec ses poids publiés, sur les mêmes images de test et avec les
+mêmes clics.}
+
+\paragraph{Entraînement.}
+Chaque image est convertie en Lab à la volée, redimensionnée avec un petit
+côté de 256 pixels, puis découpée en un crop aléatoire de $256 \times 256$.
+Chaque image apparaît deux fois par epoch, la seconde fois avec un autre crop et
+un retournement horizontal aléatoire. La validation utilise un crop central.
+Nous entraînons avec AdamW (taux d'apprentissage
+$3 \cdot 10^{-4}$, batch de 16) pendant 200 epochs au plus. L'entraînement
+s'arrête si la perte de validation ne s'améliore pas pendant 10 epochs, et nous
+gardons les poids de la meilleure epoch.
+
+\paragraph{Évaluation.}
+Nous mesurons le PSNR, le SSIM et le
+LPIPS~\cite{zhang2018lpips} (avec AlexNet) entre l'image prédite et l'image
+réelle, en RGB. Au test, chaque image est traitée entière à la résolution de
+travail, avec les 10 clics automatiques de la section~\ref{subsec:clics},
+identiques pour A et B. Les trois métriques ne mesurent pas la même chose
+(annexe~\ref{app:metriques}). PSNR et SSIM comparent les pixels un à un et
+chutent pour un décalage de 2 pixels que l'œil ne voit pas. LPIPS compare des
+caractéristiques extraites par un réseau et se rapproche du jugement humain.
+Aucune ne dit si la couleur d'un clic s'arrête au contour de l'objet, et nous
+regardons donc aussi les images.
+
+\paragraph{Vérification du code.}
+Nous faisons apprendre par cœur au réseau trois images entières, avec 10 clics
+fixes et sans validation, pendant 500 itérations. Si le réseau ne les reproduit
+pas presque à l'identique, l'erreur vient du code (conversion Lab, clics,
+dénormalisation) et non de l'apprentissage.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Résultats et discussion}
 \label{sec:results}
 
+\begin{table}[t]
+  \centering
+  \small
+  \setlength{\tabcolsep}{3.5pt}
+  \begin{tabular}{@{}llccc@{}}
+    \toprule
+    Modèle & Entraînement & PSNR\,$\uparrow$ & SSIM\,$\uparrow$ & LPIPS\,$\downarrow$ \\
+    \midrule
+    A & DIV2K & 23,47 & 0,925 & 0,159 \\
+    B & DIV2K + ImageNet & \textbf{25,12} & \textbf{0,936} & \textbf{0,131} \\
+    \midrule
+    C (ResNet34) & \todo{?} & \todo{--} & \todo{--} & \todo{--} \\
+    D (5 niveaux) & \todo{?} & \todo{--} & \todo{--} & \todo{--} \\
+    UniColor~\cite{huang2022unicolor} & \todo{?} & \todo{--} & \todo{--} & \todo{--} \\
+    \bottomrule
+  \end{tabular}
+  \caption{Métriques sur les 100 images de test de DIV2K, avec les mêmes 10
+    clics automatiques pour tous les modèles.}
+  \label{tab:resultats}
+\end{table}
+
+\subsection{Apport des données ImageNet}
+\label{subsec:ab}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{courbes_B.png}
+  \caption{Courbes d'apprentissage du modèle B : perte L1 en entraînement et
+    en validation, puis PSNR, SSIM et LPIPS sur les 160 images de validation.
+    Le trait vertical marque l'epoch 75, dont les poids sont retenus.}
+  \label{fig:courbes}
+\end{figure}
+
+Le tableau~\ref{tab:resultats} donne les métriques sur les 100 images de test.
+B est meilleur que A sur les trois, avec 1,7~dB de PSNR en plus et un LPIPS qui
+passe de 0,159 à 0,131. Les deux modèles partagent l'architecture, les
+hyperparamètres, la validation et les clics de test, et l'écart vient donc des
+8000 images ImageNet, plus variées que celles de DIV2K. Les courbes de B
+(figure~\ref{fig:courbes}) montrent une perte de validation qui baisse avec la
+perte d'entraînement, puis se stabilise autour de 0,053 à partir de l'epoch 50
+environ, sans remonter nettement. L'entraînement s'arrête à l'epoch 85, et les
+poids retenus sont ceux de l'epoch 75, où la perte de validation est la plus
+basse (0,0524).
+
+\subsection{Résultats qualitatifs}
+\label{subsec:qualitatif}
+
+\begin{figure*}[t]
+  \centering
+  \setlength{\tabcolsep}{1.5pt}
+  \newcommand{\ex}[1]{\includegraphics[width=0.235\textwidth]{#1}}
+  \begin{tabular}{cccc}
+    Original & Entrée : gris et clics & Modèle A & Modèle B \\
+    \ex{ex_orig.png} & \ex{ex_auto_in.png} & \ex{ex_auto_A.png} & \ex{ex_auto_B.png} \\
+    & \multicolumn{3}{c}{(a) 10 clics automatiques} \\[3pt]
+    \ex{ex_orig.png} & \ex{ex_user_in.png} & \ex{ex_user_A.png} & \ex{ex_user_B.png} \\
+    & \multicolumn{3}{c}{(b) clics placés par un utilisateur, dont un sur la tête et un sur une feuille} \\
+  \end{tabular}
+  \caption{Image 0853 du test colorisée par les modèles A et B à partir des
+    mêmes clics. Sur l'entrée, les cercles rouges entourent les clics, chacun
+    étant un petit carré de la couleur réelle. Les prédictions sont montrées
+    sans annotation.}
+  \label{fig:exemples}
+\end{figure*}
+
+La figure~\ref{fig:exemples} montre une image du test, un oiseau rouge posé
+sur une fleur rouge. Avec les clics automatiques, aucun clic ne tombe sur la
+tête de l'oiseau, qui reste d'un gris brun pour les deux modèles. Rien dans le
+niveau de gris ne permet de deviner ce rouge. A donne aux feuilles et au fond
+une teinte rose-brun, et certains clics ressortent comme de petits points de
+couleur qui ne se propagent pas. B garde le rouge sur les fleurs et donne au
+fond une teinte vert-bleu proche de l'original. Avec des clics placés à la
+main, dont un sur la tête et un sur une feuille, B colore la tête en rouge et
+la feuille en vert. A reçoit les mêmes clics mais teinte presque toute l'image
+en orange, et le vert de la feuille se limite à un point sous le clic.
+
+\subsection{Diagnostic des échecs}
+\label{subsec:diagnostic}
+
+Deux problèmes nous ont coûté le plus de temps. Le premier était un modèle qui
+ignorait les clics. Sur des images d'entraînement, sa sortie changeait à peine
+quand on retirait les clics, et sous un clic vert posé sur de l'herbe il
+prédisait du brun. Ses couleurs étaient aussi deux fois moins saturées que la
+vérité. La cause était la simulation des clics décrite en
+section~\ref{subsec:clics}. Avec très peu de clics par crop, le réseau
+réduisait mieux sa perte en colorisant seul, et la L1 le poussait vers des
+couleurs moyennes quand il hésitait.
+
+Le second venait de la BatchNorm. Lors du test d'apprentissage par cœur sur
+trois images, le réseau les reproduisait presque parfaitement en mode
+entraînement. En mode évaluation, les couleurs étaient décalées, avec un
+guépard bleuté et une piscine jaune. La BatchNorm utilise alors des
+statistiques moyennées sur tout l'entraînement, et la moyenne d'une piscine
+bleue, de guépards orange et d'une forêt verte ne ressemble à aucune des trois.
+Avec des batchs de 16 crops variés, l'effet était plus faible et passait pour
+des couleurs un peu ternes. Après le passage à la GroupNorm, le même test rend
+les trois images presque identiques aux originales, en mode évaluation aussi.
+
+\subsection{Influence du nombre de clics}
+\label{subsec:nclics}
+
+\TODO{Faire varier le nombre de clics automatiques au test,
+par exemple $n \in \{0, 1, 2, 5, 10, 20\}$ avec \texttt{MyDataset(\ldots,
+n\_clicks=n)}, pour A et B. Tracer PSNR et LPIPS en fonction de $n$ et
+commenter.}
+
+\begin{center}
+  \placeholderfig{3cm}{Figure à venir : PSNR et LPIPS en fonction du nombre de clics}
+\end{center}
+
+\subsection{Propagation d'un clic choisi par l'utilisateur}
+\label{subsec:propagation}
+
+\TODO{Permettre à l'utilisateur de choisir la couleur de chaque clic à
+l'inférence, au lieu de la lire dans l'image d'origine. Expérience : poser un
+clic d'une couleur différente de la vraie (par exemple un wagon cliqué en vert)
+et montrer jusqu'où la couleur se propage et si elle s'arrête au contour de
+l'objet.}
+
+\begin{center}
+  \placeholderfig{3.5cm}{Figure à venir : un clic de couleur libre et sa propagation}
+\end{center}
+
+\subsection{Encodeur pré-entraîné}
+\label{subsec:encodeur}
+
+\TODO{Remplacer l'encodeur par un ResNet34 pré-entraîné
+sur ImageNet (première convolution étendue à 4 canaux, entrée complétée à un
+multiple de 32). Remplir la ligne C du tableau~\ref{tab:resultats} et ajouter
+une comparaison A, B, C sur la même image. Hypothèse à vérifier : un encodeur
+qui reconnaît déjà les objets devrait garder la couleur dans l'objet cliqué.}
+
+\subsection{U-Net à cinq niveaux}
+\label{subsec:unet5}
+
+\TODO{Optionnel. Réentraîner avec un cinquième niveau (champ réceptif
+d'environ 408 pixels, padding au multiple de 32) et remplir la ligne D du
+tableau~\ref{tab:resultats}.}
+
+\subsection{Comparaison avec UniColor}
+\label{subsec:unicolor}
+
+\TODO{Lancer UniColor (\url{https://github.com/luckyhzt/unicolor}) à partir des
+mêmes 10 clics sur les 100 images de test, remplir la dernière ligne du
+tableau~\ref{tab:resultats} et comparer les images.}
+
+\begin{center}
+  \placeholderfig{3.5cm}{Figure à venir : B et UniColor sur les mêmes clics}
+\end{center}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \section{Conclusion}
 \label{sec:conclusion}
+
+Dans ce projet, l'accord entre les clics simulés et l'usage réel a plus compté
+que l'architecture. Tant que les clics simulés n'avaient pas le même nombre, la même
+forme et la même échelle que ceux du test, modifier le réseau n'améliorait
+presque rien. Réduire la résolution de travail a été l'autre levier, car cela
+agrandit la portée d'un clic sans ajouter de cinquième niveau au réseau. Le test d'apprentissage
+par cœur sur trois images nous a servi d'outil de débogage, et c'est lui qui a
+révélé le défaut de la BatchNorm.
+
+Le modèle garde des limites visibles. La couleur ne s'arrête pas toujours au
+contour d'un objet et déborde sur ses voisins, surtout avec le modèle A. Loin
+des clics, les couleurs restent ternes, ce qu'on attend d'une perte L1 face à
+plusieurs couleurs plausibles. Le réseau, entraîné de zéro sur moins de 9000
+images, n'a pas de notion d'objet. Une région sans clic dont la couleur ne se
+déduit pas du gris, comme la tête de l'oiseau, ne peut pas être retrouvée.
+
+Un encodeur pré-entraîné (section~\ref{subsec:encodeur}) devrait aider la
+couleur à rester dans l'objet. Une L1 pondérée par la saturation de la vérité,
+ou une classification sur l'espace $ab$ quantifié~\cite{zhang2016colorful},
+viserait les couleurs ternes. Laisser l'utilisateur choisir la couleur de
+chaque clic rendrait l'outil utilisable sur de vraies photos en noir et blanc,
+pour lesquelles aucune image d'origine n'existe.
+\todo{Résumer ici ce qu'apportent l'encodeur pré-entraîné, le cinquième niveau
+et le choix libre de la couleur, et où se situe notre modèle par rapport à
+UniColor. Retirer ensuite de ce paragraphe les pistes qui auront été testées.}
 
 {
     \small
@@ -154,5 +532,59 @@ l'estimation des canaux \emph{ab} de l'image.
     \bibliography{main}
 }
 
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\clearpage
+\onecolumn
+\appendix
+
+\section{Ce que mesurent les métriques}
+\label{app:metriques}
+
+\begin{figure}[h!]
+  \centering
+  \setlength{\tabcolsep}{2pt}
+  \newcommand{\met}[1]{\includegraphics[width=0.235\textwidth]{#1}}
+  \begin{tabular}{cccc}
+    \met{met_ref.png} & \met{met_bruit.png} & \met{met_flou.png} & \met{met_decal.png} \\
+    Référence & Bruit gaussien & Flou gaussien & Décalage de 2 pixels \\
+    \small PSNR $\infty$, SSIM 1 & \small PSNR 22,1~dB, SSIM 0,37 & \small PSNR 27,7~dB, SSIM 0,80 & \small PSNR 21,9~dB, SSIM 0,58 \\
+    \small LPIPS 0 & \small LPIPS 0,468 & \small LPIPS 0,388 & \small LPIPS 0,048 \\
+  \end{tabular}
+  \caption{Une même image et trois dégradations, avec les trois métriques
+    calculées par rapport à la référence. PSNR et SSIM : plus haut est
+    meilleur. LPIPS : plus bas est meilleur.}
+  \label{fig:metriques}
+\end{figure}
+
+La figure~\ref{fig:metriques} applique trois dégradations à une même image.
+Le bruit gaussien dégrade les trois métriques. Le flou se voit à l'œil et dans
+le LPIPS, mais le PSNR reste bon. Un décalage de 2 pixels est invisible et le
+LPIPS le confirme, alors que le PSNR et le SSIM chutent. Aucune métrique ne
+suffit seule, et nous les lisons ensemble avec les images.
+
+\section{Erreur quadratique et erreur absolue}
+\label{app:mse}
+
+\begin{figure}[h!]
+  \centering
+  \setlength{\tabcolsep}{2pt}
+  \newcommand{\lo}[1]{\includegraphics[width=0.235\textwidth]{#1}}
+  \begin{tabular}{cccc}
+    Original & Entrée : gris et clics & Perte MSE & Perte L1 \\
+    \lo{loss_orig.png} & \lo{loss_auto_in.png} & \lo{loss_auto_mse.png} & \lo{loss_auto_l1.png} \\
+  \end{tabular}
+  \caption{Image 0852 du test avec ses 10 clics automatiques, entourés en
+    rouge sur l'entrée. Le même U-Net, entraîné sur DIV2K avec la MSE puis avec
+    la L1 (modèle A). Les prédictions sont montrées sans annotation.}
+  \label{fig:mse}
+\end{figure}
+
+Avec la MSE, la prédiction est presque grise, à part de petites taches
+rougeâtres sous certains clics alors que les couleurs cliquées sont presque
+neutres. Avec la L1, elle garde une teinte chaude, encore terne mais plus
+proche de l'original. La saturation moyenne $|ab|$ de l'image vaut 3,6 avec la
+MSE et 4,7 avec la L1, contre 7,8 pour l'original.
+\TODO{Constaté sur cette image seulement. Les slides disaient que la MSE
+donnait des couleurs « saturées » : vérifier sur d'autres images de test.}
 
 \end{document}

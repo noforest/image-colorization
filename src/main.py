@@ -21,6 +21,7 @@ if __name__ == "__main__":
     parser.add_argument("--imagenet", action="store_true", help="avec --retrain : ajoute les images ImageNet (data/imagenet/train) au train")
     parser.add_argument("--overfit", type=int, metavar="N", help="test de bon fonctionnement : apprendre par coeur les N premières images du train puis les afficher")
     parser.add_argument("--interactive", action="store_true", help="interface : clic + ColorPicker, prédiction mise à jour à chaque clic (avec --image)")
+    parser.add_argument("--fifth_layer", action="store_true", help="Active l'entraînement avec 5 couches -- option utilisable que pour train le modèle")
 
     if "ipykernel" in sys.modules:
         # inline : images PNG statiques, s'affichent toujours dans la fenêtre interactive (même en SSH).
@@ -36,7 +37,8 @@ if __name__ == "__main__":
 
     seed_everything()
 
-    model = UNet(in_channels=4).to(device)
+    n_layers = 5 if args.fifth_layer else 4 # par défaut le nombre de couches est 4.
+    model = UNet(in_channels=4, n_layers=n_layers).to(device)
     if args.overfit is not None:
         for path in model.fit_overfit(n_images=args.overfit, device=device):
             show_image(model, path, device, test=True, show_hints=True)   # mêmes clics auto qu'à l'entraînement
@@ -50,11 +52,15 @@ if __name__ == "__main__":
             model_path = Path(args.load_model)
             if not model_path.is_absolute():
                 model_path = ROOT_DIR / model_path
-            model.load_state_dict(torch.load(model_path, map_location=device))
         elif pt_files:
-            model.load_state_dict(torch.load(pt_files[-1], map_location=device))
+            model_path = pt_files[-1]
         else:
             sys.exit("Aucun .pt trouvé: relancer avec --retrain")
+        state = torch.load(model_path, map_location=device)
+        # nb de couches lu dans les poids : pas besoin de --fifth_layer au chargement
+        n_layers = 5 if any(k.startswith("downconv5.") for k in state) else 4
+        model = UNet(in_channels=4, n_layers=n_layers).to(device)
+        model.load_state_dict(state)
 
     if args.image is None and args.test:
         results = model.test(device)
