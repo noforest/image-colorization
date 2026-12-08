@@ -106,9 +106,7 @@ de données :
 Zhang \etal~\cite{zhang2016colorful} traitent la colorisation automatique comme
 une classification. Pour chaque pixel, le réseau prédit une distribution sur
 l'espace $ab$ quantifié, ce qui évite les couleurs ternes d'une régression L2
-quand plusieurs couleurs sont plausibles. ChromaGAN~\cite{vitoria2020chromagan}
-ajoute une perte adversariale et une distribution de classes sémantiques pour
-obtenir des couleurs plus réalistes.
+quand plusieurs couleurs sont plausibles.
 
 D'autres méthodes laissent l'utilisateur guider le résultat. Carrillo
 \etal~\cite{carrillo2022superattention} transfèrent les couleurs d'une image de
@@ -191,12 +189,12 @@ modèle compte 31 millions de paramètres. Avec quatre max pooling, les
 dimensions de l'image doivent être des multiples de 16. Au test, nous
 complétons l'image par réflexion jusqu'au multiple suivant et retirons ce bord
 en sortie. \todo{Nous testons aussi deux variantes de ce réseau : un encodeur
-ResNet34~\cite{he2016resnet} pré-entraîné sur ImageNet à la place de
+ResNet34 pré-entraîné sur ImageNet à la place de
 l'encodeur appris de zéro (section~\ref{subsec:encodeur}), et un U-Net à cinq
 niveaux (section~\ref{subsec:unet5}).}
 
-La normalisation est une GroupNorm~\cite{wu2018groupnorm} à 32 groupes. Notre
-première version utilisait la BatchNorm~\cite{ioffe2015batchnorm}, qui
+La normalisation est une GroupNorm à 32 groupes. Notre
+première version utilisait la BatchNorm, qui
 normalise avec les statistiques du batch à l'entraînement, puis avec une
 moyenne mémorisée de ces statistiques en évaluation. Cette moyenne ne
 correspondait à aucune image et décalait les couleurs en mode évaluation
@@ -239,7 +237,7 @@ avec la résolution de travail de la section~\ref{subsec:rf}, donne à peu près
 autant de clics par crop d'entraînement que par image de test.
 
 Le test demande des clics reproductibles. Nous segmentons l'image couleur avec
-l'algorithme de Felzenszwalb et Huttenlocher~\cite{felzenszwalb2004segmentation}
+l'algorithme de Felzenszwalb et Huttenlocher
 et plaçons un clic dans chacune des 10 plus grandes régions, au pixel le plus
 éloigné de son bord. Ce choix imite un utilisateur qui clique au milieu des
 grandes zones de couleur. À l'inférence, l'utilisateur place lui-même ses clics
@@ -315,13 +313,13 @@ Chaque image est convertie en Lab à la volée, redimensionnée avec un petit
 côté de 256 pixels, puis découpée en un crop aléatoire de $256 \times 256$.
 Chaque image apparaît deux fois par epoch, la seconde fois avec un autre crop et
 un retournement horizontal aléatoire. La validation utilise un crop central.
-Nous entraînons avec AdamW~\cite{loshchilov2019adamw} (taux d'apprentissage
+Nous entraînons avec AdamW (taux d'apprentissage
 $3 \cdot 10^{-4}$, batch de 16) pendant 200 epochs au plus. L'entraînement
 s'arrête si la perte de validation ne s'améliore pas pendant 10 epochs, et nous
 gardons les poids de la meilleure epoch.
 
 \paragraph{Évaluation.}
-Nous mesurons le PSNR, le SSIM~\cite{wang2004ssim} et le
+Nous mesurons le PSNR, le SSIM et le
 LPIPS~\cite{zhang2018lpips} (avec AlexNet) entre l'image prédite et l'image
 réelle, en RGB. Au test, chaque image est traitée entière à la résolution de
 travail, avec les 10 clics automatiques de la section~\ref{subsec:clics},
@@ -466,7 +464,7 @@ l'objet.}
 \subsection{Encodeur pré-entraîné}
 \label{subsec:encodeur}
 
-\TODO{Remplacer l'encodeur par un ResNet34~\cite{he2016resnet} pré-entraîné
+\TODO{Remplacer l'encodeur par un ResNet34 pré-entraîné
 sur ImageNet (première convolution étendue à 4 canaux, entrée complétée à un
 multiple de 32). Remplir la ligne C du tableau~\ref{tab:resultats} et ajouter
 une comparaison A, B, C sur la même image. Hypothèse à vérifier : un encodeur
