@@ -4,8 +4,8 @@ import matplotlib.pyplot as plt
 import numpy as np
 from tqdm import trange
 from skimage.color import lab2rgb
-from skimage.metrics import peak_signal_noise_ratio, structural_similarity
-import lpips
+from torchmetrics.image import PeakSignalNoiseRatio, StructuralSimilarityIndexMeasure
+from torchmetrics.image.lpip import LearnedPerceptualImagePatchSimilarity
 import torch
 import torch.nn as nn
 from torch.utils.data import DataLoader
@@ -25,13 +25,16 @@ def build_model(device):
     ).to(device)
     return model
 
-def lab_batch_to_rgb(L_norm, ab_norm):
-    """Convert normalized L and ab batches (N,1,H,W), (N,2,H,W) to RGB."""
-    L = L_norm[:, 0].cpu().numpy() * 50.0 + 50.0
-    ab = ab_norm.cpu().numpy() * 110.0
+def lab_batch_to_rgb_tensor(L_norm, ab_norm, device):
+    # Inputs: L (N,1,H,W), ab (N,2,H,W)
+    L = L_norm[:, 0].detach().cpu().numpy() * 50.0 + 50.0
+    ab = ab_norm.detach().cpu().numpy() * 110.0
 
     lab = np.stack([L, ab[:, 0], ab[:, 1]], axis=-1).astype(np.float32)
-    return np.clip(lab2rgb(lab), 0.0, 1.0)
+    rgb = np.clip(lab2rgb(lab), 0.0, 1.0)
+
+    # TorchMetrics expects NCHW.
+    return torch.from_numpy(rgb).permute(0, 3, 1, 2).float().to(device)
 
 
 def train_model(model, train_loader, valid_loader, device, epochs=50, patience=10):
@@ -46,7 +49,13 @@ def train_model(model, train_loader, valid_loader, device, epochs=50, patience=1
 
     criterion = nn.L1Loss()
 
-    lpips_metric = lpips.LPIPS(net="alex").to(device).eval()
+    lpips_metric = LearnedPerceptualImagePatchSimilarity(
+        net_type="alex",
+        normalize=False,
+    ).to(device).eval()
+
+    psnr_metric = PeakSignalNoiseRatio(data_range=1.0).to(device)
+    ssim_metric = StructuralSimilarityIndexMeasure(data_range=1.0).to(device)
 
     best_valid_loss = float("inf")
     epochs_without_improvement = 0
@@ -81,8 +90,11 @@ def train_model(model, train_loader, valid_loader, device, epochs=50, patience=1
         train_loss = train_loss_sum / max(train_batches, 1)
         model.eval()
 
-        val_l1_sum = psnr_sum = ssim_sum = lpips_sum = 0.0
-        val_images = 0
+        val_l1_sum = 0.0
+        val_batches = 0
+        psnr_metric.reset()
+        ssim_metric.reset()
+        lpips_metric.reset()
 
         with torch.no_grad():
             for x, target_ab in valid_loader:
@@ -90,38 +102,21 @@ def train_model(model, train_loader, valid_loader, device, epochs=50, patience=1
                 target_ab = target_ab.to(device, non_blocking=True)
                 pred_ab = model(x)
                 val_l1_sum += criterion(pred_ab, target_ab).item()
+                val_batches += 1
 
-                pred_rgb = lab_batch_to_rgb(x[:, 0:1], pred_ab)
-                target_rgb = lab_batch_to_rgb(x[:, 0:1], target_ab)
+                pred_rgb = lab_batch_to_rgb_tensor(x[:, 0:1], pred_ab, device)
+                target_rgb = lab_batch_to_rgb_tensor(x[:, 0:1], target_ab, device)
 
                 for pred_img, target_img in zip(pred_rgb, target_rgb):
-                    psnr_sum += peak_signal_noise_ratio(
-                        target_img, pred_img, data_range=1.0
-                    )
-                    ssim_sum += structural_similarity(
-                        target_img,
-                        pred_img,
-                        channel_axis=-1,
-                        data_range=1.0,
-                    )
+                    psnr_metric.update(pred_rgb, target_rgb)
+                    ssim_metric.update(target_img, pred_img)
+                    lpips_metric.update(pred_rgb, target_rgb)
 
-                    pred_tensor = torch.from_numpy(
-                        pred_img.transpose(2, 0, 1)
-                    ).float().unsqueeze(0).to(device)
-                    target_tensor = torch.from_numpy(
-                        target_img.transpose(2, 0, 1)
-                    ).float().unsqueeze(0).to(device)
 
-                    pred_tensor = pred_tensor * 2.0 - 1.0
-                    target_tensor = target_tensor * 2.0 - 1.0
-                    lpips_sum += lpips_metric(pred_tensor, target_tensor).item()
-                    val_images += 1
-
-        val_batches = max(len(valid_loader), 1)
-        val_l1 = val_l1_sum / val_batches
-        val_psnr = psnr_sum / max(val_images, 1)
-        val_ssim = ssim_sum / max(val_images, 1)
-        val_lpips = lpips_sum / max(val_images, 1)
+        val_l1 = val_l1_sum / max(val_batches, 1)
+        val_psnr = psnr_metric.compute().item()
+        val_ssim = ssim_metric.compute().item()
+        val_lpips = lpips_metric.compute().item()
 
         history["train_loss"].append(train_loss)
         history["val_L1"].append(val_l1)
@@ -192,7 +187,7 @@ def run_test(model, test_loader, device):
         plt.axis("off")
         plt.title("Colorized result")
         plt.show()
-        plt.imsave("outputs/colorized.png", rgb)
+        # plt.imsave("outputs/colorized.png", rgb)
 
 def main():
     parser = argparse.ArgumentParser()
