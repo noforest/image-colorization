@@ -50,6 +50,11 @@ clics, la résolution de travail et le champ réceptif du réseau, et pourquoi
 nous avons remplacé la BatchNorm par la GroupNorm. Sur les 100 images de test
 de DIV2K avec 10 clics, ajouter 8000 images ImageNet à l'entraînement fait
 passer le PSNR de 23,5 à 25,1~dB et le LPIPS de 0,159 à 0,130.
+\todo{Nous comparons aussi notre modèle à UniColor, une méthode de l'état de
+l'art, et testons un encodeur ResNet34 pré-entraîné ainsi qu'un U-Net à cinq
+niveaux. Enfin, l'utilisateur peut choisir librement la couleur de chaque clic,
+ce qui permet d'observer jusqu'où elle se propage. [Résultats chiffrés à
+ajouter.]}
 \end{abstract}
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -84,7 +89,14 @@ de données :
   \item le diagnostic de deux échecs, un réseau qui ignorait les clics et des
     couleurs décalées par la BatchNorm (section~\ref{subsec:diagnostic}),
   \item une comparaison entre un modèle entraîné sur DIV2K seul et un modèle
-    qui voit aussi 8000 images ImageNet (section~\ref{subsec:ab}).
+    qui voit aussi 8000 images ImageNet (section~\ref{subsec:ab}),
+  \item \todo{l'apport d'un encodeur ResNet34 pré-entraîné et d'un cinquième
+    niveau dans le U-Net (sections~\ref{subsec:encodeur}
+    et~\ref{subsec:unet5}),}
+  \item \todo{une interface où l'utilisateur choisit la couleur de chaque clic,
+    pour étudier comment elle se propage (section~\ref{subsec:propagation}),}
+  \item \todo{une comparaison avec UniColor~\cite{huang2022unicolor}, méthode de
+    l'état de l'art (section~\ref{subsec:unicolor}).}
 \end{itemize}
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -178,7 +190,10 @@ s'arrêter. Une convolution $1 \times 1$ produit les deux canaux de sortie. Le
 modèle compte 31 millions de paramètres. Avec quatre max pooling, les
 dimensions de l'image doivent être des multiples de 16. Au test, nous
 complétons l'image par réflexion jusqu'au multiple suivant et retirons ce bord
-en sortie.
+en sortie. \todo{Nous testons aussi deux variantes de ce réseau : un encodeur
+ResNet34~\cite{he2016resnet} pré-entraîné sur ImageNet à la place de
+l'encodeur appris de zéro (section~\ref{subsec:encodeur}), et un U-Net à cinq
+niveaux (section~\ref{subsec:unet5}).}
 
 La normalisation est une GroupNorm~\cite{wu2018groupnorm} à 32 groupes. Notre
 première version utilisait la BatchNorm~\cite{ioffe2015batchnorm}, qui
@@ -290,7 +305,10 @@ d'ensemble de test. Le modèle A est entraîné sur DIV2K seul. Le modèle B voi
 en plus 8000 images de l'ensemble d'entraînement
 d'ImageNet~\cite{russakovsky2015imagenet}, ajoutées à l'entraînement
 uniquement. La validation et le test restent les mêmes pour A et B, et seul le
-contenu de l'ensemble d'entraînement les distingue.
+contenu de l'ensemble d'entraînement les distingue. \todo{Les modèles C
+(encodeur pré-entraîné) et D (cinq niveaux) suivent le même protocole. UniColor
+est évalué avec ses poids publiés, sur les mêmes images de test et avec les
+mêmes clics.}
 
 \paragraph{Entraînement.}
 Chaque image est convertie en Lab à la volée, redimensionnée avec un petit
@@ -497,7 +515,9 @@ ou une classification sur l'espace $ab$ quantifié~\cite{zhang2016colorful},
 viserait les couleurs ternes. Laisser l'utilisateur choisir la couleur de
 chaque clic rendrait l'outil utilisable sur de vraies photos en noir et blanc,
 pour lesquelles aucune image d'origine n'existe.
-\TODO{Mettre à jour cette conclusion avec les résultats des sections 5.3 à 5.8.}
+\todo{Résumer ici ce qu'apportent l'encodeur pré-entraîné, le cinquième niveau
+et le choix libre de la couleur, et où se situe notre modèle par rapport à
+UniColor. Retirer ensuite de ce paragraphe les pistes qui auront été testées.}
 
 {
     \small
