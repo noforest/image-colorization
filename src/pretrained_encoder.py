@@ -21,7 +21,7 @@ def build_model(device):
         encoder_weights="imagenet",
         in_channels=4,
         classes=2,
-        activation=None,
+        activation='tanh',
     ).to(device)
     return model
 
