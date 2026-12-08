@@ -8,9 +8,8 @@ Lancer depuis la racine du dépôt : python report/make_figures.py [--history mo
   sauvées dans data/image_saved/, panneaux séparés dans report/figures/.
 - MSE/L1 : panneaux découpés dans les captures de presentation/slides_based_on_google_slides.pptx.
 - metriques : panneaux découpés dans presentation/figures/metriques.png.
-- courbes du modèle B : tracées depuis un historique au format de UNet.fit(). Par défaut,
-  figures/courbes_B_history_numerisee.json, relevé point par point sur la capture des slides
-  (le JSON d'origine n'est pas sur cette machine). Passer --history pour utiliser le vrai.
+- courbes du modèle B : tracées depuis son historique d'entraînement (format de UNet.fit()),
+  data/model_weights/6_model_div2k_imagenet_1205-1638_history.json par défaut.
 """
 import argparse
 import io as pyio
@@ -122,7 +121,7 @@ def fig_champ_receptif():
 def fig_courbes(history_path):
     h = json.loads(Path(history_path).read_text())
     ep = np.arange(1, len(h["train_loss"]) + 1)
-    best = len(ep) - 10    # early stopping, patience 10 : meilleure epoch = dernière - 10
+    best = int(np.argmin(h["val_loss"])) + 1    # epoch dont les poids sont gardés
     plt.rcParams.update({"font.size": 17})
     fig, axes = plt.subplots(2, 2, figsize=(9, 5.8), sharex=True)
     specs = [(axes[0, 0], "Perte L1", [("train_loss", "entraînement", "C0"), ("val_loss", "validation", "C1")]),
@@ -212,7 +211,7 @@ def fig_panels():
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--history", default=FIG / "courbes_B_history_numerisee.json")
+    parser.add_argument("--history", default=ROOT / "data" / "model_weights" / "6_model_div2k_imagenet_1205-1638_history.json")
     args = parser.parse_args()
     FIG.mkdir(exist_ok=True)
     fig_unet()

@@ -175,7 +175,7 @@ vers la médiane. Elle reste terne quand le réseau hésite, mais moins.
     convolutions $3 \times 3$ suivies d'une GroupNorm et d'une ReLU, avec son
     nombre de canaux et la taille de ses cartes pour un crop de
     $256 \times 256$. Flèches rouges : max pooling $2 \times 2$. Flèches vertes :
-    convolution transposée $2 \times 2$. Flèches grises : connexions de saut.
+    convolution transposée $2 \times 2$. Flèches grises : skip connexions.
     L'entrée a 4 canaux ($L$, $a$ et $b$ des clics, masque) et la sortie 2
     canaux ($a$, $b$, après une tangente hyperbolique).}
   \label{fig:unet}
