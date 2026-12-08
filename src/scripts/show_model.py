@@ -10,7 +10,7 @@ import torchvision.transforms.functional as F
 from hints import *
 from utils import add_copy_button
 
-def show_image(model, image_path, device, test=False, show_hints=False):
+def show_image(model, image_path, device, test=False, show_hints=False, save_path=None):
 
     img_rgb = io.imread(image_path)
     L_orig = color.rgb2lab(img_rgb[..., :3])[..., 0:1].astype(np.float32)   # L pleine résolution (le Resize floute L)
@@ -56,15 +56,18 @@ def show_image(model, image_path, device, test=False, show_hints=False):
         axes[i].set_title(titles[i], fontsize=9)
         axes[i].axis("off")
 
-        if i == 2 and show_hints:
+        if i == 1 and show_hints:   # ronds sur l'entrée, prédiction laissée propre
             ys, xs = zip(*clicks)
-            axes[i].plot(xs, ys, "r+", ms=12, mew=2)
+            axes[i].scatter(xs, ys, s=200, facecolors="none", edgecolors="red", linewidths=1.5)
 
     plt.suptitle(os.path.basename(image_path))
     fig.tight_layout()
 
+    if save_path is not None:
+        fig.savefig(save_path, dpi=150, bbox_inches="tight")
     plt.show()
     add_copy_button(fig)
+    return images, clicks
 
 
 def show_metrics(history):
