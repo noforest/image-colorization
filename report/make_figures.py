@@ -3,7 +3,10 @@
 Lancer depuis la racine du dépôt : python report/make_figures.py [--history model<date>_history.json]
 
 - unet, clics, champ_receptif : redessinés sans titre incrusté (le texte va dans la légende LaTeX).
-- exemples A/B, MSE/L1 : panneaux découpés dans les captures de presentation/slides_based_on_google_slides.pptx.
+- exemples A/B : inférence des modèles A et B (data/model_weights) sur data/colored/test/0853x2.png avec
+  show_image, en clics automatiques puis avec les clics de clicks/0853x2.json. Figures complètes
+  sauvées dans data/image_saved/, panneaux séparés dans report/figures/.
+- MSE/L1 : panneaux découpés dans les captures de presentation/slides_based_on_google_slides.pptx.
 - metriques : panneaux découpés dans presentation/figures/metriques.png.
 - courbes du modèle B : tracées depuis un historique au format de UNet.fit(). Par défaut,
   figures/courbes_B_history_numerisee.json, relevé point par point sur la capture des slides
@@ -159,20 +162,47 @@ def slide_images(pptx, slide_no):
     return [Image.open(pyio.BytesIO(s.image.blob)) for s in shapes]
 
 
+def to_pil(rgb):
+    return Image.fromarray((np.clip(rgb, 0, 1) * 255).astype(np.uint8) if rgb.dtype != np.uint8 else rgb)
+
+
+def with_circles(img, clicks, r=30):
+    from PIL import ImageDraw
+    img = img.copy()
+    draw = ImageDraw.Draw(img)
+    for y, x in clicks:
+        draw.ellipse((x - r, y - r, x + r, y + r), outline=(255, 0, 0), width=7)
+    return img
+
+
+def fig_exemples(image="0853x2.png"):
+    import torch
+    from model import UNet
+    from scripts.show_model import show_image
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    path = ROOT / "data" / "colored" / "test" / image
+    saved = ROOT / "data" / "image_saved"
+    saved.mkdir(parents=True, exist_ok=True)
+    weights = {"A": "5_model_div2k_1203-1937.pt", "B": "6_model_div2k_imagenet_1205-1638.pt"}
+    for name, w in weights.items():
+        model = UNet(in_channels=4).to(device)
+        model.load_state_dict(torch.load(ROOT / "data" / "model_weights" / w, map_location=device))
+        for mode, test in (("auto", True), ("user", False)):
+            stem = f"{Path(image).stem}_{mode}_{name}_figure"
+            (orig, inp, pred), clicks = show_image(model, path, device, test=test, show_hints=True,
+                                                    save_path=saved / f"{stem}.png")
+            for key, im in (("orig", to_pil(orig)), (f"{mode}_in", with_circles(to_pil(inp), clicks)),
+                            (f"{mode}_{name}", to_pil(pred))):
+                im.save(FIG / f"ex_{key}.png")
+                im.save(saved / f"{Path(image).stem}_{key}.png")
+
+
 def fig_panels():
     pptx = ROOT / "presentation" / "slides_based_on_google_slides.pptx"
-    auto_a, auto_b = slide_images(pptx, 15)
-    user_a, user_b = slide_images(pptx, 16)
     mse, l1 = slide_images(pptx, 18)
-    orig, auto_in, pred_auto_a = panels(auto_a)
-    _, _, pred_auto_b = panels(auto_b)
-    _, user_in, pred_user_a = panels(user_a)
-    _, _, pred_user_b = panels(user_b)
-    out = {"ex_orig": orig, "ex_auto_in": auto_in, "ex_auto_A": pred_auto_a, "ex_auto_B": pred_auto_b,
-           "ex_user_in": user_in, "ex_user_A": pred_user_a, "ex_user_B": pred_user_b}
     m_orig, m_in, m_pred = panels(mse)
     _, _, l1_pred = panels(l1)
-    out |= {"loss_orig": m_orig, "loss_in": m_in, "loss_mse": m_pred, "loss_l1": l1_pred}
+    out = {"loss_orig": m_orig, "loss_in": m_in, "loss_mse": m_pred, "loss_l1": l1_pred}
     for name, p in zip(["met_ref", "met_bruit", "met_flou", "met_decal"],
                        panels(Image.open(ROOT / "presentation" / "figures" / "metriques.png"))):
         out[name] = p
@@ -190,4 +220,5 @@ if __name__ == "__main__":
     fig_champ_receptif()
     fig_courbes(args.history)
     fig_panels()
+    fig_exemples()
     print("figures écrites dans", FIG)
