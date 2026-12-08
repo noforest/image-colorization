@@ -117,9 +117,9 @@ un masque binaire, et les clics sont simulés à l'entraînement en révélant l
 couleur moyenne de petits patchs tirés au hasard. Notre travail suit ce schéma.
 UniColor~\cite{huang2022unicolor} réunit plusieurs modes de contrôle (traits,
 image d'exemple, texte) dans un seul modèle. Chaque condition est d'abord
-convertie en points d'indice, puis un transformeur génère la couleur. C'est la
+convertie en points d'indice, puis un transformeur génère la couleur. \todo{C'est la
 méthode de l'état de l'art à laquelle nous nous comparons en
-section~\ref{subsec:unicolor}.
+section~\ref{subsec:unicolor}.}
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \section{Approche proposée}
@@ -146,8 +146,9 @@ luminance. $X_{ab} \in \R^{H \times W \times 2}$ est une carte creuse, nulle
 partout sauf sous les clics, où elle contient la couleur indiquée. Le masque
 $X_m \in \{0, 1\}^{H \times W \times 1}$ vaut 1 sous les clics. Il distingue un
 clic de couleur grise, pour lequel $(a, b) = (0, 0)$, d'une absence de clic.
-Chaque clic couvre un carré de $7 \times 7$ pixels qui reçoit la couleur
-moyenne de la vérité terrain sur la même zone, à l'entraînement comme au test.
+Chaque clic couvre un carré de $7 \times 7$ pixels de l'image réduite
+(section~\ref{subsec:rf}), qui reçoit la couleur moyenne de la vérité terrain
+sur la même zone, à l'entraînement comme au test.
 La sortie $\hat Y \in \R^{H \times W \times 2}$ est l'estimation des canaux
 $ab$ sur toute l'image.
 
@@ -248,8 +249,8 @@ et plaçons un clic dans chacune des 10 plus grandes régions, au pixel le plus
 grandes zones de couleur. À l'inférence, l'utilisateur place lui-même ses clics
 sur l'image grise (clic gauche pour ajouter, clic droit pour annuler). Dans la
 version actuelle, il choisit seulement la position, et la couleur est lue dans
-l'image d'origine. La section~\ref{subsec:propagation} revient sur le choix
-libre de la couleur.
+l'image d'origine. \todo{La section~\ref{subsec:propagation} revient sur le choix
+libre de la couleur.}
 
 \subsection{Champ réceptif et résolution de travail}
 \label{subsec:rf}
@@ -294,7 +295,7 @@ remontée en résolution se voit très peu.
 
 Un cinquième niveau porterait le champ réceptif à environ 408 pixels, plus que
 la taille des crops d'entraînement. Nous ne l'avions pas entraîné pour cette
-raison. La section~\ref{subsec:unet5} teste ce choix.
+raison. \todo{La section~\ref{subsec:unet5} teste ce choix.}
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \section{Protocole expérimental}
@@ -385,8 +386,10 @@ passe de 0,159 à 0,130. Les deux modèles partagent l'architecture, les
 hyperparamètres, la validation et les clics de test, et l'écart vient donc des
 8000 images ImageNet, plus variées que celles de DIV2K. Les courbes de B
 (figure~\ref{fig:courbes}) montrent une perte de validation qui baisse avec la
-perte d'entraînement et ne remonte pas. L'entraînement s'arrête à l'epoch 85,
-et les poids retenus sont ceux de l'epoch 75.
+perte d'entraînement, puis se stabilise autour de 0,053 à partir de l'epoch 50
+environ, sans remonter nettement. L'entraînement s'arrête à l'epoch 85, et les
+poids retenus sont ceux de l'epoch 75, où la perte de validation est la plus
+basse (0,0524).
 
 \subsection{Résultats qualitatifs}
 \label{subsec:qualitatif}
@@ -502,7 +505,7 @@ Dans ce projet, l'accord entre les clics simulés et l'usage réel a plus compt�
 que l'architecture. Tant que les clics simulés n'avaient pas le même nombre, la même
 forme et la même échelle que ceux du test, modifier le réseau n'améliorait
 presque rien. Réduire la résolution de travail a été l'autre levier, car cela
-agrandit la portée d'un clic sans réseau plus profond. Le test d'apprentissage
+agrandit la portée d'un clic sans ajouter de cinquième niveau au réseau. Le test d'apprentissage
 par cœur sur trois images nous a servi d'outil de débogage, et c'est lui qui a
 révélé le défaut de la BatchNorm.
 
@@ -570,8 +573,8 @@ suffit seule, et nous les lisons ensemble avec les images.
     Original & Entrée : gris et clics & Perte MSE & Perte L1 \\
     \lo{loss_orig.png} & \lo{loss_in.png} & \lo{loss_mse.png} & \lo{loss_l1.png} \\
   \end{tabular}
-  \caption{Image 0852 du test, mêmes clics, réseau entraîné avec la MSE puis
-    avec la L1. Les croix rouges marquent les clics.}
+  \caption{Image 0852 du test avec ses 10 clics automatiques, réseau entraîné
+    avec la MSE puis avec la L1. Les croix rouges marquent les clics.}
   \label{fig:mse}
 \end{figure}
 
