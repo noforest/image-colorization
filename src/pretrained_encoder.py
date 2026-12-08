@@ -123,6 +123,7 @@ def main():
     args = parser.parse_args()
 
     train_image_paths = np.asarray(sorted(C_TRAIN_PATH_IMAGES.iterdir()))
+    train_image_paths = np.concatenate([train_image_paths, sorted(IMAGENET_TRAIN_PATH.iterdir())])
     valid_image_paths = np.asarray(sorted(C_TEST_PATH_IMAGES.iterdir()))
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
