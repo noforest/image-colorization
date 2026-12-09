@@ -121,6 +121,7 @@ def train_model(model, train_loader, valid_loader, device, epochs=50, patience=1
             loss.backward()
             optimizer.step()
             train_loss_sum += loss.item()
+            train_batches += 1
         train_loss = train_loss_sum / max(train_batches, 1)
         model.eval()
 
