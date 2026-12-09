@@ -49,10 +49,11 @@ centaine de pixels. Nous décrivons comment nous avons accordé le nombre de
 clics, la résolution de travail et le champ réceptif du réseau, et pourquoi
 nous avons remplacé la BatchNorm par la GroupNorm. Sur les 100 images de test
 de DIV2K avec 10 clics, ajouter 8000 images ImageNet à l'entraînement fait
-passer le PSNR de 23,5 à 25,1~dB et le LPIPS de 0,159 à 0,131.
+passer le PSNR de 23,5 à 25,1~dB et le LPIPS de 0,159 à 0,131. Un cinquième
+niveau dans le U-Net, avec quatre fois plus de paramètres, n'améliore pas ce
+résultat.
 \todo{Nous comparons aussi notre modèle à UniColor, une méthode de l'état de
-l'art, et testons un encodeur ResNet34 pré-entraîné ainsi qu'un U-Net à cinq
-niveaux. Enfin, l'utilisateur peut choisir librement la couleur de chaque clic,
+l'art, et testons un encodeur ResNet34 pré-entraîné. Enfin, l'utilisateur peut choisir librement la couleur de chaque clic,
 ce qui permet d'observer jusqu'où elle se propage. [Résultats chiffrés à
 ajouter.]}
 \end{abstract}
@@ -90,9 +91,10 @@ de données :
     couleurs décalées par la BatchNorm (section~\ref{subsec:diagnostic}),
   \item une comparaison entre un modèle entraîné sur DIV2K seul et un modèle
     qui voit aussi 8000 images ImageNet (section~\ref{subsec:ab}),
-  \item \todo{l'apport d'un encodeur ResNet34 pré-entraîné et d'un cinquième
-    niveau dans le U-Net (sections~\ref{subsec:encodeur}
-    et~\ref{subsec:unet5}),}
+  \item un U-Net à cinq niveaux, qui montre qu'agrandir encore le champ
+    réceptif n'aide plus à cette résolution (section~\ref{subsec:unet5}),
+  \item \todo{l'apport d'un encodeur ResNet34 pré-entraîné
+    (section~\ref{subsec:encodeur}),}
   \item \todo{une interface où l'utilisateur choisit la couleur de chaque clic,
     pour étudier comment elle se propage (section~\ref{subsec:propagation}),}
   \item \todo{une comparaison avec UniColor~\cite{huang2022unicolor}, méthode de
@@ -193,11 +195,13 @@ en particulier les contours, qui indiquent au décodeur où une couleur doit
 s'arrêter. Une convolution $1 \times 1$ produit les deux canaux de sortie. Le
 modèle compte 31 millions de paramètres. Avec quatre max pooling, les
 dimensions de l'image doivent être des multiples de 16. Au test, nous
-complétons l'image par réflexion jusqu'au multiple suivant et retirons ce bord
-en sortie. \todo{Nous testons aussi deux variantes de ce réseau : un encodeur
-ResNet34 pré-entraîné sur ImageNet à la place de
-l'encodeur appris de zéro (section~\ref{subsec:encodeur}), et un U-Net à cinq
-niveaux (section~\ref{subsec:unet5}).}
+complétons l'image par réflexion jusqu'au multiple de 32 suivant, ce qui
+convient aussi à la variante à cinq niveaux, et retirons ce bord en sortie.
+Cette variante ajoute un niveau de 1024 canaux et un goulot de 2048 canaux à
+1/32 de la résolution, pour 124 millions de paramètres
+(section~\ref{subsec:unet5}). \todo{Nous testons aussi un encodeur ResNet34
+pré-entraîné sur ImageNet à la place de l'encodeur appris de zéro
+(section~\ref{subsec:encodeur}).}
 
 La normalisation est une GroupNorm à 32 groupes. Notre
 première version utilisait la BatchNorm, qui
@@ -294,8 +298,8 @@ dans une image et les détails fins sont portés par la luminance, aussi cette
 remontée en résolution se voit très peu.
 
 Un cinquième niveau porterait le champ réceptif à environ 408 pixels, plus que
-la taille des crops d'entraînement. Nous ne l'avions pas entraîné pour cette
-raison. \todo{La section~\ref{subsec:unet5} teste ce choix.}
+la taille des crops d'entraînement. Nous l'avons tout de même entraîné pour
+vérifier ce choix (section~\ref{subsec:unet5}).
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \section{Protocole expérimental}
@@ -310,8 +314,9 @@ d'ensemble de test. Le modèle A est entraîné sur DIV2K seul. Le modèle B voi
 en plus 8000 images de l'ensemble d'entraînement
 d'ImageNet~\cite{russakovsky2015imagenet}, ajoutées à l'entraînement
 uniquement. La validation et le test restent les mêmes pour A et B, et seul le
-contenu de l'ensemble d'entraînement les distingue. \todo{Les modèles C
-(encodeur pré-entraîné) et D (cinq niveaux) suivent le même protocole. UniColor
+contenu de l'ensemble d'entraînement les distingue. Le modèle D est entraîné
+comme B, sur DIV2K et ImageNet, avec un U-Net à cinq niveaux. \todo{Le modèle C
+(encodeur pré-entraîné) suit le même protocole. UniColor
 est évalué avec ses poids publiés, sur les mêmes images de test et avec les
 mêmes clics.}
 
@@ -356,10 +361,10 @@ dénormalisation) et non de l'apprentissage.
     Modèle & Entraînement & PSNR\,$\uparrow$ & SSIM\,$\uparrow$ & LPIPS\,$\downarrow$ \\
     \midrule
     A & DIV2K & 23,47 & 0,925 & 0,159 \\
-    B & DIV2K + ImageNet & \textbf{25,12} & \textbf{0,936} & \textbf{0,131} \\
+    B & DIV2K + ImageNet & \textbf{25,12} & 0,936 & \textbf{0,131} \\
     \midrule
     C (ResNet34) & \todo{?} & \todo{--} & \todo{--} & \todo{--} \\
-    D (5 niveaux) & \todo{?} & \todo{--} & \todo{--} & \todo{--} \\
+    D (5 niveaux) & DIV2K + ImageNet & 24,94 & \textbf{0,937} & 0,134 \\
     UniColor~\cite{huang2022unicolor} & \todo{?} & \todo{--} & \todo{--} & \todo{--} \\
     \bottomrule
   \end{tabular}
@@ -482,9 +487,45 @@ qui reconnaît déjà les objets devrait garder la couleur dans l'objet cliqué.
 \subsection{U-Net à cinq niveaux}
 \label{subsec:unet5}
 
-\TODO{Optionnel. Réentraîner avec un cinquième niveau (champ réceptif
-d'environ 408 pixels, padding au multiple de 32) et remplir la ligne D du
-tableau~\ref{tab:resultats}.}
+\begin{figure}[t]
+  \centering
+  \setlength{\tabcolsep}{1pt}
+  \newcommand{\ed}[1]{\includegraphics[width=0.325\linewidth]{#1}}
+  \begin{tabular}{ccc}
+    Entrée & Modèle B & Modèle D \\
+    \ed{ex_auto_in.png} & \ed{ex_auto_B.png} & \ed{ex_auto_D.png} \\
+    \multicolumn{3}{c}{(a) 10 clics automatiques} \\[2pt]
+    \ed{ex_user_in.png} & \ed{ex_user_B.png} & \ed{ex_user_D.png} \\
+    \multicolumn{3}{c}{(b) clics placés par un utilisateur} \\
+  \end{tabular}
+  \caption{Image 0853 avec les clics de la figure~\ref{fig:exemples}, colorisée
+    par B (quatre niveaux) et D (cinq niveaux), entraînés sur les mêmes
+    données.}
+  \label{fig:unet5}
+\end{figure}
+
+Le modèle D ajoute un cinquième niveau au U-Net de B. Son champ réceptif
+théorique passe d'environ 200 à 408 pixels et son nombre de paramètres de 31 à
+124 millions. Il est entraîné sur les mêmes données que B, et ses courbes
+d'apprentissage suivent celles de B presque à l'identique. L'entraînement
+s'arrête à l'epoch 91 et les poids retenus sont ceux de l'epoch 81, avec une
+perte de validation de 0,0520 contre 0,0524 pour B.
+
+Sur le test (tableau~\ref{tab:resultats}), D fait un peu moins bien que B, avec
+24,94~dB de PSNR contre 25,12 et un LPIPS de 0,134 contre 0,131. Le SSIM est le
+même aux arrondis près (0,9365 contre 0,9364). Quatre fois plus de paramètres
+n'apportent donc rien ici. C'est ce que laissait prévoir la
+section~\ref{subsec:rf} : sur une image réduite à 256 pixels de côté, le champ
+de 200 pixels du réseau à quatre niveaux couvre déjà presque toute l'image, et
+un champ plus large ne voit pas plus d'informations.
+
+La figure~\ref{fig:unet5} montre la même tendance. Avec les clics
+automatiques, D porte le rouge des fleurs plus loin que B, jusque sur la
+feuille de gauche qui devient rose, et le fond perd sa teinte vert-bleu pour un
+gris sombre. Avec les clics de l'utilisateur, les deux modèles colorent la tête
+en rouge et la feuille en vert, et ne diffèrent guère que par le fond, plus
+sombre avec D. Un clic porte plus loin avec D, mais il dépasse aussi plus
+facilement le contour de l'objet cliqué.
 
 \subsection{Comparaison avec UniColor}
 \label{subsec:unicolor}
@@ -505,7 +546,8 @@ Dans ce projet, l'accord entre les clics simulés et l'usage réel a plus compt�
 que l'architecture. Tant que les clics simulés n'avaient pas le même nombre, la même
 forme et la même échelle que ceux du test, modifier le réseau n'améliorait
 presque rien. Réduire la résolution de travail a été l'autre levier, car cela
-agrandit la portée d'un clic sans ajouter de cinquième niveau au réseau. Le test d'apprentissage
+agrandit la portée d'un clic sans ajouter de cinquième niveau au réseau.
+Un tel niveau, testé ensuite, n'a d'ailleurs rien amélioré. Le test d'apprentissage
 par cœur sur trois images nous a servi d'outil de débogage, et c'est lui qui a
 révélé le défaut de la BatchNorm.
 
@@ -522,8 +564,7 @@ ou une classification sur l'espace $ab$ quantifié~\cite{zhang2016colorful},
 viserait les couleurs ternes. Laisser l'utilisateur choisir la couleur de
 chaque clic rendrait l'outil utilisable sur de vraies photos en noir et blanc,
 pour lesquelles aucune image d'origine n'existe.
-\todo{Résumer ici ce qu'apportent l'encodeur pré-entraîné, le cinquième niveau
-et le choix libre de la couleur, et où se situe notre modèle par rapport à
+\todo{Résumer ici ce qu'apportent l'encodeur pré-entraîné et le choix libre de la couleur, et où se situe notre modèle par rapport à
 UniColor. Retirer ensuite de ce paragraphe les pistes qui auront été testées.}
 
 {
