@@ -35,7 +35,7 @@ def predict(model, image_path, clicks, colors=None, device="cpu", img_rgb=None):
     pred[..., 0:1] = L_orig
     return input_rgb, convert_to_rgb(pred), pred[..., 1:3].copy()
 
-def show_image(model, image_path, device, test=False, show_hints=False):
+def show_image(model, image_path, device, test=False, show_hints=False, save_path=None):
 
     img_rgb = io.imread(image_path)[..., :3]
 

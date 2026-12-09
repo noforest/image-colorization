@@ -181,8 +181,10 @@ def fig_exemples(image, weights, modes, prefix):
     saved = ROOT / "data" / "image_saved"
     saved.mkdir(parents=True, exist_ok=True)
     for name, w in weights.items():
-        model = UNet(in_channels=4).to(device)
-        model.load_state_dict(torch.load(ROOT / "data" / "model_weights" / w, map_location=device))
+        state = torch.load(ROOT / "data" / "model_weights" / w, map_location=device)
+        n_layers = 5 if any(k.startswith("downconv5.") for k in state) else 4   # comme main.py
+        model = UNet(in_channels=4, n_layers=n_layers).to(device)
+        model.load_state_dict(state)
         for mode, test in modes:
             stem = f"{Path(image).stem}_{mode}_{name}_figure"
             (orig, inp, pred), clicks = show_image(model, path, device, test=test, show_hints=True,
@@ -216,4 +218,5 @@ if __name__ == "__main__":
                  (("auto", True), ("user", False)), prefix="ex")
     fig_exemples("0852x2.png", {"mse": "7_model_div2k_MSE_1206-1626.pt", "l1": "5_model_div2k_1203-1937.pt"},
                  (("auto", True),), prefix="loss")
+    fig_exemples("0853x2.png", {"D": "9_model_D_unet_5_couches.pt"}, (("auto", True), ("user", False)), prefix="ex")
     print("figures écrites dans", FIG)
