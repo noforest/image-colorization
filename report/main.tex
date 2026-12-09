@@ -216,7 +216,7 @@ l'image en cours dans les deux modes, quelle que soit la taille du batch.
 
 \begin{figure}[t]
   \centering
-  \includegraphics[width=\linewidth]{clics.png}
+  \includegraphics[width=\linewidth]{figures/clics.png}
   \caption{Entrée du réseau. De gauche à droite : la luminance $X_L$, les
     clics $X_{ab}$ (carrés $7 \times 7$ de la couleur moyenne réelle, entourés
     en rouge) et le masque $X_m$.}
@@ -261,7 +261,7 @@ libre de la couleur.}
 
 \begin{figure}[t]
   \centering
-  \includegraphics[width=\linewidth]{champ_receptif.png}
+  \includegraphics[width=\linewidth]{figures/champ_receptif.png}
   \caption{Le carré rouge est le champ réceptif de 200 pixels autour d'un
     clic (croix). À gauche, sur l'image en pleine résolution
     ($678 \times 1020$), il couvre une petite partie de la tasse. À droite, sur
@@ -378,7 +378,7 @@ dénormalisation) et non de l'apprentissage.
 
 \begin{figure}[t]
   \centering
-  \includegraphics[width=\linewidth]{courbes_B.png}
+  \includegraphics[width=\linewidth]{figures/courbes_B.png}
   \caption{Courbes d'apprentissage du modèle B : perte L1 en entraînement et
     en validation, puis PSNR, SSIM et LPIPS sur les 160 images de validation.
     Le trait vertical marque l'epoch 75, dont les poids sont retenus.}
@@ -402,7 +402,7 @@ basse (0,0524).
 \begin{figure*}[t]
   \centering
   \setlength{\tabcolsep}{1.5pt}
-  \newcommand{\ex}[1]{\includegraphics[width=0.235\textwidth]{#1}}
+  \newcommand{\ex}[1]{\includegraphics[width=0.235\textwidth]{figures/#1}}
   \begin{tabular}{cccc}
     Original & Entrée : gris et clics & Modèle A & Modèle B \\
     \ex{ex_orig.png} & \ex{ex_auto_in.png} & \ex{ex_auto_A.png} & \ex{ex_auto_B.png} \\
@@ -490,7 +490,7 @@ qui reconnaît déjà les objets devrait garder la couleur dans l'objet cliqué.
 \begin{figure}[t]
   \centering
   \setlength{\tabcolsep}{1pt}
-  \newcommand{\ed}[1]{\includegraphics[width=0.325\linewidth]{#1}}
+  \newcommand{\ed}[1]{\includegraphics[width=0.325\linewidth]{figures/#1}}
   \begin{tabular}{ccc}
     Entrée & Modèle B & Modèle D \\
     \ed{ex_auto_in.png} & \ed{ex_auto_B.png} & \ed{ex_auto_D.png} \\
@@ -584,7 +584,7 @@ UniColor. Retirer ensuite de ce paragraphe les pistes qui auront été testées.
 \begin{figure}[h!]
   \centering
   \setlength{\tabcolsep}{2pt}
-  \newcommand{\met}[1]{\includegraphics[width=0.235\textwidth]{#1}}
+  \newcommand{\met}[1]{\includegraphics[width=0.235\textwidth]{figures/#1}}
   \begin{tabular}{cccc}
     \met{met_ref.png} & \met{met_bruit.png} & \met{met_flou.png} & \met{met_decal.png} \\
     Référence & Bruit gaussien & Flou gaussien & Décalage de 2 pixels \\
@@ -609,7 +609,7 @@ suffit seule, et nous les lisons ensemble avec les images.
 \begin{figure}[h!]
   \centering
   \setlength{\tabcolsep}{2pt}
-  \newcommand{\lo}[1]{\includegraphics[width=0.235\textwidth]{#1}}
+  \newcommand{\lo}[1]{\includegraphics[width=0.235\textwidth]{figures/#1}}
   \begin{tabular}{cccc}
     Original & Entrée : gris et clics & Perte MSE & Perte L1 \\
     \lo{loss_orig.png} & \lo{loss_auto_in.png} & \lo{loss_auto_mse.png} & \lo{loss_auto_l1.png} \\
