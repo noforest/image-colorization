@@ -24,6 +24,11 @@ def tqdm_showwarning(message, category, filename, lineno, file=None, line=None):
     )
 
 warnings.showwarning = tqdm_showwarning
+warnings.filterwarnings(
+        "ignore",
+        message=r".*Conversion from CIE-LAB, via XYZ to sRGB color space.*",
+        category=UserWarning,
+    )
 
 class RGBInputDataset(MyDataset):
     """Return RGB model input while retaining the original Lab channels."""
