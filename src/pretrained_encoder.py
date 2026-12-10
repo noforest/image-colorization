@@ -31,7 +31,10 @@ warnings.filterwarnings(
     )
 
 class RGBInputDataset(MyDataset):
-    """Return RGB model input while retaining the original Lab channels."""
+    """
+    Return RGB model input while retaining the original Lab channels.
+    The pretrained model expects RGB images as input
+    """
 
     def __getitem__(self, index):
         x_lab, target_ab = super().__getitem__(index)  # x_lab: (4, H, W)
@@ -118,6 +121,7 @@ def train_model(model, train_loader, valid_loader, device, epochs=50, patience=1
             loss.backward()
             optimizer.step()
             train_loss_sum += loss.item()
+            train_batches += 1
         train_loss = train_loss_sum / max(train_batches, 1)
         model.eval()
 
@@ -241,7 +245,7 @@ def main():
     args = parser.parse_args()
 
     train_image_paths = np.asarray(sorted(C_TRAIN_PATH_IMAGES.iterdir()))
-    train_image_paths = np.concatenate([train_image_paths, sorted(IMAGENET_TRAIN_PATH.iterdir())])
+    train_image_paths = np.concatenate([train_image_paths, sorted(IMAGENET_TRAIN_PATH.iterdir())]) # train with the imagenet images
     valid_image_paths = np.asarray(sorted(C_TEST_PATH_IMAGES.iterdir()))
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
