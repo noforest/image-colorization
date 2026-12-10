@@ -610,10 +610,10 @@ facilement le contour de l'objet cliqué.
 Nous avons egalement comparé nos images avec le model de colorisation \footnote{\url{https://github.com/luckyhzt/unicolor}}{UniColor} \cite{huang2022unicolor}. À partir des mêmes 10 clics sur les 100 images de test nous avons calculés les metriques notées dans le tableau~\ref{tab:resultats}.
 Un exemple de visualisation est dans la figure~\ref{fig:pretrained_unet}.
 
-\begin{figure*}[h]
+\begin{figure}[h]
   \centering
   \setlength{\tabcolsep}{1.5pt}
-  \newcommand{\ex}[1]{\includegraphics[width=0.235\textwidth]{figures/#1}}
+  \newcommand{\ex}[1]{\includegraphics[width=0.325\linewidth]{figures/#1}}
   \begin{tabular}{ccc}
     Entrée : gris et clics & Modèle C & Modèle E \\
     \ex{ex_auto_in.png} & \ex{ex_auto_C.png} & \ex{ex_auto_D.png} \\
@@ -624,7 +624,7 @@ Un exemple de visualisation est dans la figure~\ref{fig:pretrained_unet}.
       étant un petit carré de la couleur réelle. Les prédictions sont montrées
       sans annotation.}
       \label{fig:pretrained_unet}
-\end{figure*}
+\end{figure}
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \section{Conclusion}
