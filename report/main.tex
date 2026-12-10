@@ -52,9 +52,9 @@ de DIV2K avec 10 clics, ajouter 8000 images ImageNet à l'entraînement fait
 passer le PSNR de 23,5 à 25,1~dB et le LPIPS de 0,159 à 0,131. Un cinquième
 niveau dans le U-Net, avec quatre fois plus de paramètres, n'améliore pas ce
 résultat. Nous comparons aussi notre modèle à UniColor, une méthode de l'état de
-l'art, et testons un encodeur ResNet34 pré-entraîné. \todo{Enfin, l'utilisateur peut choisir librement la couleur de chaque clic,
+l'art, et testons un encodeur ResNet34 pré-entraîné. Enfin, l'utilisateur peut choisir librement la couleur de chaque clic,
 ce qui permet d'observer jusqu'où elle se propage. [Résultats chiffrés à
-ajouter.]}
+ajouter.]
 \end{abstract}
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -94,8 +94,8 @@ de données :
     réceptif n'aide plus à cette résolution (section~\ref{subsec:unet5}),
   \item l'apport d'un encodeur ResNet34 pré-entraîné
     (section~\ref{subsec:encodeur}),
-  \item \todo{une interface où l'utilisateur choisit la couleur de chaque clic,
-    pour étudier comment elle se propage (section~\ref{subsec:propagation}),}
+  \item une interface où l'utilisateur choisit la couleur de chaque clic,
+    pour étudier comment elle se propage (section~\ref{subsec:propagation}),
   \item une comparaison avec UniColor~\cite{huang2022unicolor}, méthode de
     l'état de l'art (section~\ref{subsec:unicolor}).
 \end{itemize}
@@ -453,27 +453,105 @@ les trois images presque identiques aux originales, en mode évaluation aussi.
 \subsection{Influence du nombre de clics}
 \label{subsec:nclics}
 
-\TODO{Faire varier le nombre de clics automatiques au test,
-par exemple $n \in \{0, 1, 2, 5, 10, 20\}$ avec \texttt{MyDataset(\ldots,
-n\_clicks=n)}, pour A et B. Tracer PSNR et LPIPS en fonction de $n$ et
-commenter.}
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=\linewidth]{figures/nclics.png}
+  \caption{Evolution de PSNR et LPIPS sur les 100 images de test en fonction du nombre
+    $n$ de clics automatiques, pour les modèles A et B.}
+  \label{fig:nclics}
+\end{figure}
 
-\begin{center}
-  \placeholderfig{3cm}{Figure à venir : PSNR et LPIPS en fonction du nombre de clics}
-\end{center}
+Nous faisons ici varier le nombre de clics automatiques au test,
+$n \in \{0, 1, 2, 5, 10, 20\}$, pour les modèles A et B.
+Les clics correspondent aux $n$ plus grands segments issus de la segmentation
+de la section~\ref{subsec:clics}. Les deux modèles reçoivent exactement
+les mêmes clics. La figure~\ref{fig:nclics} permet de visualiser l'évolution 
+des métriques PSNR et LPIPS en fonction de $n$ pour les modèles A et B.
+
+Sans clic ($n = 0$), le réseau ne dispose que de la luminance. On constate que 
+le modèle A atteint 20,73~dB de PSNR et un score de 0,193 pour LPIPS contre 
+18,71~dB de PSNR et 0,236 de LPIPS pour le modèle B. Ce cas n'a
+jamais été vu à l'entraînement, car comme nous l'avons vu précédemment dans la 
+section~\ref{subsec:clics} chaque crop reçoit au moins un clic à l'entrainement.
+Ce cas sans clic où $n = 0$ mesure donc le comportement par défaut du
+réseau. On constate ici que le modèle A s'en sort mieux que le modèle B.
+
+Entre $n = 0$ et $n = 5$ clics, les gains de performance sont assez importants.
+Pour le modèle A, on atteint 22,47~dB de PSNR et un score de 0,171 pour LPIPS 
+dès le premier clic et on atteint 23,16~dB de PSNR et un score de 0,164 pour 
+LPIPS à $n = 5$.
+Pour le modèle B, l'ajout du premier clic permet d'atteindre 22,78~dB de PSNR 
+et un score de 0,157 pour LPIPS. Avec 5 clics, on atteint 24,48~dB de PSNR et 
+un score de 0,139 pour LPIPS. On observe donc ici des gains plus importants 
+pour le modèle B que pour le modèle A dès l'ajout des premiers clics.
+Au-delà, entre $n = 10$ et $n = 20$, l'amélioration de nos deux métriques est
+ralentie mais reste régulière pour atteindre 23,78~dB de PSNR et 0,153 pour 
+LPIPS pour le modèle A, et 25,72~dB de PSNR et 0,124 pour LPIPS pour le modèle B. 
+
+En comparant les deux courbes, l'écart de PSNR entre le modèle B et le modèle A 
+augmente de façon linéaire et passe de +0,31~dB pour $n = 1$, à +1,32~dB pour 
+$n = 5$, à +1,65~dB pour $n = 10$, et atteint +1,94~dB à $n = 20$ clics.
+De même, l'écart de score LPIPS se creuse proportionnellement au nombre de clics.
+On en conclut donc que les 8000 images d'ImageNet, ajoutées au modèle B lors 
+de l'entrainement, ont une influence sur la capacité du modèle à propager 
+efficacement les couleurs des clics sur l'ensemble de l'image.
 
 \subsection{Propagation d'un clic choisi par l'utilisateur}
 \label{subsec:propagation}
 
-\TODO{Permettre à l'utilisateur de choisir la couleur de chaque clic à
-l'inférence, au lieu de la lire dans l'image d'origine. Expérience : poser un
-clic d'une couleur différente de la vraie (par exemple un wagon cliqué en vert)
-et montrer jusqu'où la couleur se propage et si elle s'arrête au contour de
-l'objet.}
+\subsection{Propagation d'un clic choisi par l'utilisateur}
+\label{subsec:propagation}
 
-\begin{center}
-  \placeholderfig{3.5cm}{Figure à venir : un clic de couleur libre et sa propagation}
-\end{center}
+À l'inférence, l'utilisateur peut choisir librement la couleur de chaque clic
+via un sélecteur de couleur, au lieu de la lire dans l'image d'origine. 
+La couleur sélectionnée est convertie dans l'espace Lab et seuls
+ses canaux de chrominance $(a, b)$ sont injectés dans l'entrée du réseau, en 
+conservant la luminance $L$ de l'image d'origine.
+
+\begin{figure}[h]
+  \centering
+  \setlength{\tabcolsep}{1pt}
+  \newcommand{\prop}[1]{\includegraphics[width=0.325\linewidth]{figures/#1}}
+  \begin{tabular}{ccc}
+    Entrée : gris et clic & Modèle A & Modèle B \\
+    \prop{prop_reel_in.png} & \prop{prop_reel_A.png} & \prop{prop_reel_B.png} \\
+    \multicolumn{3}{c}{(a) clic de la couleur réelle (bleu-gris)} \\[3pt]
+    \prop{prop_rouge_in.png} & \prop{prop_rouge_A.png} & \prop{prop_rouge_B.png} \\
+    \multicolumn{3}{c}{(b) clic de couleur rouge} \\
+  \end{tabular}
+  \caption{Image de test colorisée par les modèles A et B à
+    partir d'un clic unique posé sur le wagon sur le pixel $(300, 400)$, d'abord avec sa
+    couleur réelle puis avec un rouge imposé par l'utilisateur.}
+  \label{fig:propagation}
+\end{figure}
+
+Pour observer comment une couleur choisie à la main se diffuse et si elle
+respecte les contours des objets, nous posons ici un seul clic sur le wagon de
+l'image de test ci-dessus au niveau du pixel $(300, 400)$. Nous imposons d'abord un clic avec la 
+couleur réelle du wagon, puis nous choisissons de faire un clic avec du rouge (figure~\ref{fig:propagation}).
+
+Avec la couleur réelle, le clic permet de colorer en bleu-gris l'ensemble
+du flanc du wagon sur toute sa longueur, aussi bien pour le modèle A que pour le modèle B. 
+En revanche, on constate que la teinte reste bien contenue sur le wagon pour le modèle B, 
+tandis que le modèle A laisse apparaître un léger voile bleuté sur le quai au premier plan.
+
+Lorsque l'on remplace la teinte réelle par un clic rouge, les deux
+modèles suivent bien la couleur imposée par l'utilisateur plutôt que celle
+suggérée par l'image d'origine. Tout le wagon devient alors rouge. En
+revanche, la couleur ne s'arrête plus au contour du wagon. 
+Avec le modèle B, le rouge est franc et saturé sur le wagon, mais déborde nettement sur les dalles claires
+du quai au premier plan et sur les trains voisins. 
+Avec le modèle A, le rouge est plus terne sur le wagon et se diffuse de façon uniforme sur presque
+toute l'image, y compris les collines en arrière-plan. 
+Les personnages sur le quai, en revanche restent beaucoup plus sombres, et sont donc
+épargnés par une coloration rouge.
+
+On peut expliquer ce débordement lors de la propagation de couleur du fait de la similarité de
+luminance entre le flanc du wagon, le sol du quai et les trains voisins. Sur cette image, 
+il n'y a en effet pas de rupture nette de niveau de gris entre ces éléments. De fait, le réseau, 
+qui n'a pas de notion sémantique d'objet, ne stoppe pas la propagation de la couleur au contour du wagon.
+Un modèles pré-entraînés, capable d'identifier les objets, pourrait mieux respecter les contours 
+lors de la propagation.
 
 \subsection{Encodeur pré-entraîné}
 \label{subsec:encodeur}
