@@ -319,7 +319,7 @@ mêmes clics.
 \paragraph{Entraînement.}
 Chaque image est convertie en Lab à la volée, redimensionnée avec un petit
 côté de 256 pixels, puis découpée en un crop aléatoire de $256 \times 256$.
-Pour le modèle pré-entraîné les images sont reconverties en RGB – c'est le format que l'encodeur attends.
+Pour le modèle pré-entraîné les images sont reconverties en RGB – c'est le format que l'encodeur attend.
 Chaque image apparaît deux fois par epoch, la seconde fois avec un autre crop et
 un retournement horizontal aléatoire. La validation utilise un crop central.
 Nous entraînons avec AdamW (taux d'apprentissage
@@ -518,7 +518,7 @@ conservant la luminance $L$ de l'image d'origine.
 
 Pour observer comment une couleur choisie à la main se diffuse et si elle
 respecte les contours des objets, nous posons ici un seul clic sur le wagon de
-l'image de test ci-dessus au niveau du pixel $(300, 400)$. Nous imposons d'abord un clic avec la 
+l'image de test ci-dessus aux coordonnées $(300, 400)$. Nous imposons d'abord un clic avec la 
 couleur réelle du wagon, puis nous choisissons de faire un clic avec du rouge (figure~\ref{fig:propagation}).
 
 Avec la couleur réelle, le clic permet de colorer en bleu-gris l'ensemble
@@ -534,14 +534,14 @@ Avec le modèle B, le rouge est franc et saturé sur le wagon, mais déborde net
 du quai au premier plan et sur les trains voisins. 
 Avec le modèle A, le rouge est plus terne sur le wagon et se diffuse de façon uniforme sur presque
 toute l'image, y compris les collines en arrière-plan. 
-Les personnages sur le quai, en revanche restent beaucoup plus sombres, et sont donc
+Les personnages sur le quai, en revanche, restent beaucoup plus sombres, et sont donc
 épargnés par une coloration rouge.
 
 On peut expliquer ce débordement lors de la propagation de couleur du fait de la similarité de
 luminance entre le flanc du wagon, le sol du quai et les trains voisins. Sur cette image, 
-il n'y a en effet pas de rupture nette de niveau de gris entre ces éléments. De fait, le réseau, 
+il n'y a en effet pas de rupture nette de niveau de gris entre ces éléments. Ainsi, le réseau, 
 qui n'a pas de notion sémantique d'objet, ne stoppe pas la propagation de la couleur au contour du wagon.
-Un modèles pré-entraînés, capable d'identifier les objets, pourrait mieux respecter les contours 
+Un modèles pré-entraîné, capable d'identifier les objets, pourrait mieux respecter les contours 
 lors de la propagation.
 
 \subsection{Encodeur pré-entraîné}
@@ -609,7 +609,7 @@ facilement le contour de l'objet cliqué.
 \label{subsec:unicolor}
 
 Nous avons également comparé nos images avec le modèle de colorisation UniColor\footnote{\url{https://github.com/luckyhzt/unicolor}} \cite{huang2022unicolor} 
-sur 100 images de test, et nous avons calculés les métriques issues du tableau~\ref{tab:resultats}.
+sur 100 images de test, et nous avons calculé les métriques reportées du tableau~\ref{tab:resultats}.
 
 \begin{center}
   \setlength{\tabcolsep}{1.5pt}
@@ -620,7 +620,7 @@ sur 100 images de test, et nous avons calculés les métriques issues du tableau
     % \multicolumn{3}{c}{(a) 10 clics automatiques} \\
   \end{tabular}
   \captionof{figure}{Image 0853 du test colorisée par les modèles C et UniColor à partir des
-      mêmes 10 clics généré de manière automatique.}
+      mêmes 10 clics générés de manière automatique.}
       \label{fig:pretrained_unet}
 \end{center}
 
