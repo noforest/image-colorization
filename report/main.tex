@@ -52,9 +52,9 @@ de DIV2K avec 10 clics, ajouter 8000 images ImageNet à l'entraînement fait
 passer le PSNR de 23,5 à 25,1~dB et le LPIPS de 0,159 à 0,131. Un cinquième
 niveau dans le U-Net, avec quatre fois plus de paramètres, n'améliore pas ce
 résultat. Nous comparons aussi notre modèle à UniColor, une méthode de l'état de
-l'art, et testons un encodeur ResNet34 pré-entraîné. Enfin, l'utilisateur peut choisir librement la couleur de chaque clic,
-ce qui permet d'observer jusqu'où elle se propage. [Résultats chiffrés à
-ajouter.]
+l'art, et testons un encodeur ResNet34 pré-entraîné. Enfin, l'ajout d'un sélecteur 
+de couleur libre permet de coloriser des images sans référence et met en évidence 
+les limites de propagation aux contours lorsque les luminances voisines sont proches.
 \end{abstract}
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -170,10 +170,9 @@ vers la médiane. Elle reste terne quand le réseau hésite, mais moins.
 \subsection{Architecture}
 \label{subsec:architecture}
 
-\begin{figure}[t]
-  \centering
+\begin{center}
   \includegraphics[width=\linewidth]{unet.png}
-  \caption{U-Net à quatre niveaux. Chaque boîte est un bloc de deux
+  \captionof{figure}{U-Net à quatre niveaux. Chaque boîte est un bloc de deux
     convolutions $3 \times 3$ suivies d'une GroupNorm et d'une ReLU, avec son
     nombre de canaux et la taille de ses cartes pour un crop de
     $256 \times 256$. Flèches rouges : max pooling $2 \times 2$. Flèches vertes :
@@ -181,7 +180,7 @@ vers la médiane. Elle reste terne quand le réseau hésite, mais moins.
     L'entrée a 4 canaux ($L$, $a$ et $b$ des clics, masque) et la sortie 2
     canaux ($a$, $b$, après une tangente hyperbolique).}
   \label{fig:unet}
-\end{figure}
+\end{center}
 
 Le réseau est un U-Net à quatre niveaux (figure~\ref{fig:unet}). Chaque bloc
 enchaîne deux fois une convolution $3 \times 3$, une normalisation et une ReLU.
@@ -213,15 +212,6 @@ l'image en cours dans les deux modes, quelle que soit la taille du batch.
 \subsection{Simulation des clics}
 \label{subsec:clics}
 
-\begin{figure}[t]
-  \centering
-  \includegraphics[width=\linewidth]{figures/clics.png}
-  \caption{Entrée du réseau. De gauche à droite : la luminance $X_L$, les
-    clics $X_{ab}$ (carrés $7 \times 7$ de la couleur moyenne réelle, entourés
-    en rouge) et le masque $X_m$.}
-  \label{fig:clics}
-\end{figure}
-
 Nous n'avons pas de vrais utilisateurs pendant l'entraînement. Comme Zhang
 \etal~\cite{zhang2017realtime}, nous simulons les clics à partir de l'image
 couleur : on tire des positions et on révèle au réseau la couleur moyenne d'un
@@ -231,6 +221,14 @@ géométrique de paramètre $p = 1/8$. Un crop reçoit donc au moins un clic et
 huit en moyenne, à des positions tirées uniformément. En validation, les clics
 sont tirés de la même façon avec une graine fixe par image, pour que la perte
 reste comparable d'une epoch à l'autre.
+
+\begin{center}
+  \includegraphics[width=\linewidth]{figures/clics.png}
+  \captionof{figure}{Entrée du réseau. De gauche à droite : la luminance $X_L$, les
+    clics $X_{ab}$ (carrés $7 \times 7$ de la couleur moyenne réelle, entourés
+    en rouge) et le masque $X_m$.}
+  \label{fig:clics}\par
+\end{center}
 
 Nous sommes arrivés à cette règle après plusieurs essais. La première version
 révélait 1~\% des pixels, isolés, soit environ 650 pixels par crop. Le réseau
@@ -252,21 +250,11 @@ et plaçons un clic dans chacune des 10 plus grandes régions, au pixel le plus
 grandes zones de couleur. À l'inférence, l'utilisateur place lui-même ses clics
 sur l'image grise (clic gauche pour ajouter, clic droit pour annuler). Dans la
 version actuelle, il choisit seulement la position, et la couleur est lue dans
-l'image d'origine. \todo{La section~\ref{subsec:propagation} revient sur le choix
-libre de la couleur.}
+l'image d'origine. La section~\ref{subsec:propagation} revient sur le choix
+libre de la couleur.
 
 \subsection{Champ réceptif et résolution de travail}
 \label{subsec:rf}
-
-\begin{figure}[t]
-  \centering
-  \includegraphics[width=\linewidth]{figures/champ_receptif.png}
-  \caption{Le carré rouge est le champ réceptif de 200 pixels autour d'un
-    clic (croix). À gauche, sur l'image en pleine résolution
-    ($678 \times 1020$), il couvre une petite partie de la tasse. À droite, sur
-    l'image réduite à $256 \times 385$, il en couvre presque tout.}
-  \label{fig:rf}
-\end{figure}
 
 Le champ réceptif est la zone de l'entrée dont dépend un pixel de sortie. Si
 aucun clic ne tombe dans cette zone, le pixel ne peut pas connaître la couleur
@@ -275,6 +263,15 @@ convolution $3 \times 3$ agrandit le champ réceptif de deux fois le pas
 courant, et chaque max pooling double ce pas. Le calcul donne 96 pixels pour un
 U-Net à trois niveaux, notre première version, et 200 pixels à quatre niveaux.
 En pratique, l'influence d'un pixel décroît bien avant ce bord théorique.
+
+\begin{center}
+  \includegraphics[width=\linewidth]{figures/champ_receptif.png}
+  \captionof{figure}{Le carré rouge est le champ réceptif de 200 pixels autour d'un
+    clic (croix). À gauche, sur l'image en pleine résolution
+    ($678 \times 1020$), il couvre une petite partie de la tasse. À droite, sur
+    l'image réduite à $256 \times 385$, il en couvre presque tout.}
+  \label{fig:rf}
+\end{center}
 
 Les images de DIV2K font environ $678 \times 1020$ pixels, et même 200 pixels
 ne suffisent pas. Sur l'image 0850, un train en gare, un clic bleu sur un wagon
@@ -352,8 +349,7 @@ dénormalisation) et non de l'apprentissage.
 \section{Résultats et discussion}
 \label{sec:results}
 
-\begin{table}[t]
-  \centering
+\begin{center}
   \small
   \setlength{\tabcolsep}{3.5pt}
   \begin{tabular}{@{}llccc@{}}
@@ -368,22 +364,21 @@ dénormalisation) et non de l'apprentissage.
     UniColor~\cite{huang2022unicolor} & ImageNet ILSVRC2012 & \textbf{25,13} & 0.902 & \textbf{0.118} \\
     \bottomrule
   \end{tabular}
-  \caption{Métriques sur les 100 images de test de DIV2K, avec les mêmes 10
+  \captionof{table}{Métriques sur les 100 images de test de DIV2K, avec les mêmes 10
     clics automatiques pour tous les modèles.}
-  \label{tab:resultats}
-\end{table}
+  \label{tab:resultats}\par
+\end{center}
 
 \subsection{Apport des données ImageNet}
 \label{subsec:ab}
 
-\begin{figure}[t]
-  \centering
+\begin{center}
   \includegraphics[width=\linewidth]{figures/courbes_B.png}
-  \caption{Courbes d'apprentissage du modèle B : perte L1 en entraînement et
+  \captionof{figure}{Courbes d'apprentissage du modèle B : perte L1 en entraînement et
     en validation, puis PSNR, SSIM et LPIPS sur les 160 images de validation.
     Le trait vertical marque l'epoch 75, dont les poids sont retenus.}
   \label{fig:courbes}
-\end{figure}
+\end{center}
 
 Le tableau~\ref{tab:resultats} donne les métriques sur les 100 images de test.
 B est meilleur que A sur les trois, avec 1,7~dB de PSNR en plus et un LPIPS qui
@@ -453,13 +448,12 @@ les trois images presque identiques aux originales, en mode évaluation aussi.
 \subsection{Influence du nombre de clics}
 \label{subsec:nclics}
 
-\begin{figure}[h]
-  \centering
+\begin{center}
   \includegraphics[width=\linewidth]{figures/nclics.png}
-  \caption{Evolution de PSNR et LPIPS sur les 100 images de test en fonction du nombre
+  \captionof{figure}{Evolution de PSNR et LPIPS sur les 100 images de test en fonction du nombre
     $n$ de clics automatiques, pour les modèles A et B.}
   \label{fig:nclics}
-\end{figure}
+\end{center}
 
 Nous faisons ici varier le nombre de clics automatiques au test,
 $n \in \{0, 1, 2, 5, 10, 20\}$, pour les modèles A et B.
@@ -489,7 +483,7 @@ ralentie mais reste régulière pour atteindre 23,78~dB de PSNR et 0,153 pour
 LPIPS pour le modèle A, et 25,72~dB de PSNR et 0,124 pour LPIPS pour le modèle B. 
 
 En comparant les deux courbes, l'écart de PSNR entre le modèle B et le modèle A 
-augmente de façon linéaire et passe de +0,31~dB pour $n = 1$, à +1,32~dB pour 
+augmente régulièrement avec le nombre de clics et passe de +0,31~dB pour $n = 1$, à +1,32~dB pour 
 $n = 5$, à +1,65~dB pour $n = 10$, et atteint +1,94~dB à $n = 20$ clics.
 De même, l'écart de score LPIPS se creuse proportionnellement au nombre de clics.
 On en conclut donc que les 8000 images d'ImageNet, ajoutées au modèle B lors 
@@ -553,18 +547,40 @@ lors de la propagation.
 \subsection{Encodeur pré-entraîné}
 \label{subsec:encodeur}
 
-Pour le modèle C, nous avons entrainer une decodeur sur un encodeur ResNet34 pré-entraîné sur ImageNet.
-En entrée nous prenons des images RGB en gris avec un numbre de pixel où la vérité de terrain est donnée.
-Le modèle prend une image en RGB en entré, avec des pixels coloriés. Leur nombre suit la même distribution que pour l'entrainement des autre modèles.
-Le poids de l'encodeur sont gelées et le decodeur, qui predit les valeurs des canaux ab, est entrainer avec AdamW, minimisant une fonction de perte $L_1$ entre les couleurs de référence.
-Le modèle est entraîner sur maximum 50 epoch. Un early stopping avec une patience de 10 est mise en place.
-Sur les images de test, les resultats du modèle sur decrit dans le tableau~\ref{tab:resultats}.
-une comparaison A, B, C sur la même image. Nous avons l'hypothèse que l'encodeur reconnaît déjà les objets devrait en respecter ses bords. Sur inspection visuelle de plusieurs images de test, nous constatons ce comportement à l'exemple de la figure~\ref{fig:pretrained_unet}.
+Pour le modèle~C, nous associons un encodeur ResNet34 pré-entraîné sur
+ImageNet à un décodeur chargé de prédire les canaux de chrominance $(a, b)$.
+À l'entrée, l'image est convertie en niveaux de gris (en format RGB attendu
+par l'encodeur) et reçoit des clics dont le nombre suit la même loi que pour
+les modèles précédents, avec la couleur issue de la vérité terrain. Les poids
+de l'encodeur sont gelés et seul le décodeur est entraîné avec AdamW et une
+perte $L_1$, pendant au plus 50~epochs avec un arrêt anticipé
+(\emph{early stopping}) de patience~10.
+
+Les métriques obtenues sur l'ensemble de test figurent dans le
+tableau~\ref{tab:resultats}. Comme l'encodeur a déjà été entraîné sur
+ImageNet, nous faisons l'hypothèse qu'il perçoit mieux la structure des
+objets et respecte davantage leurs contours lors de la propagation des clics,
+comme l'illustre l'exemple de la figure~\ref{fig:pretrained_unet}.
 
 \subsection{U-Net à cinq niveaux}
 \label{subsec:unet5}
 
-\begin{figure}[t]
+Sur la figure~\ref{fig:unet5} ci-dessous, le modèle D ajoute un cinquième niveau au U-Net de B. Son champ réceptif
+théorique passe d'environ 200 à 408 pixels et son nombre de paramètres de 31 à
+124 millions. Il est entraîné sur les mêmes données que B, et ses courbes
+d'apprentissage suivent celles de B presque à l'identique. L'entraînement
+s'arrête à l'epoch 91 et les poids retenus sont ceux de l'epoch 81, avec une
+perte de validation de 0,0520 contre 0,0524 pour B.
+
+Sur le test (tableau~\ref{tab:resultats}), D fait un peu moins bien que B, avec
+24,94~dB de PSNR contre 25,12 et un LPIPS de 0,134 contre 0,131. Le SSIM est le
+même aux arrondis près (0,9365 contre 0,9364). Quatre fois plus de paramètres
+n'apportent donc rien ici. C'est ce que laissait prévoir la
+section~\ref{subsec:rf} : sur une image réduite à 256 pixels de côté, le champ
+de 200 pixels du réseau à quatre niveaux couvre déjà presque toute l'image, et
+un champ plus large ne voit pas plus d'informations.
+
+\begin{figure}[h]
   \centering
   \setlength{\tabcolsep}{1pt}
   \newcommand{\ed}[1]{\includegraphics[width=0.325\linewidth]{figures/#1}}
@@ -581,21 +597,6 @@ une comparaison A, B, C sur la même image. Nous avons l'hypothèse que l'encode
   \label{fig:unet5}
 \end{figure}
 
-Le modèle D ajoute un cinquième niveau au U-Net de B. Son champ réceptif
-théorique passe d'environ 200 à 408 pixels et son nombre de paramètres de 31 à
-124 millions. Il est entraîné sur les mêmes données que B, et ses courbes
-d'apprentissage suivent celles de B presque à l'identique. L'entraînement
-s'arrête à l'epoch 91 et les poids retenus sont ceux de l'epoch 81, avec une
-perte de validation de 0,0520 contre 0,0524 pour B.
-
-Sur le test (tableau~\ref{tab:resultats}), D fait un peu moins bien que B, avec
-24,94~dB de PSNR contre 25,12 et un LPIPS de 0,134 contre 0,131. Le SSIM est le
-même aux arrondis près (0,9365 contre 0,9364). Quatre fois plus de paramètres
-n'apportent donc rien ici. C'est ce que laissait prévoir la
-section~\ref{subsec:rf} : sur une image réduite à 256 pixels de côté, le champ
-de 200 pixels du réseau à quatre niveaux couvre déjà presque toute l'image, et
-un champ plus large ne voit pas plus d'informations.
-
 La figure~\ref{fig:unet5} montre la même tendance. Avec les clics
 automatiques, D porte le rouge des fleurs plus loin que B, jusque sur la
 feuille de gauche qui devient rose, et le fond perd sa teinte vert-bleu pour un
@@ -607,24 +608,21 @@ facilement le contour de l'objet cliqué.
 \subsection{Comparaison avec UniColor}
 \label{subsec:unicolor}
 
-Nous avons egalement comparé nos images avec le model de colorisation \footnote{\url{https://github.com/luckyhzt/unicolor}}{UniColor} \cite{huang2022unicolor}. À partir des mêmes 10 clics sur les 100 images de test nous avons calculés les metriques notées dans le tableau~\ref{tab:resultats}.
-Un exemple de visualisation est dans la figure~\ref{fig:pretrained_unet}.
+Nous avons également comparé nos images avec le modèle de colorisation UniColor\footnote{\url{https://github.com/luckyhzt/unicolor}} \cite{huang2022unicolor} 
+sur 100 images de test, et nous avons calculés les métriques issues du tableau~\ref{tab:resultats}.
 
-\begin{figure}[h]
-  \centering
+\begin{center}
   \setlength{\tabcolsep}{1.5pt}
   \newcommand{\ex}[1]{\includegraphics[width=0.325\linewidth]{figures/#1}}
   \begin{tabular}{ccc}
-    Entrée : gris et clics & Modèle C & Modèle E \\
+    Entrée : gris et clics & Modèle C & UniColor \\
     \ex{ex_auto_in.png} & \ex{ex_auto_C.png} & \ex{ex_auto_D.png} \\
     % \multicolumn{3}{c}{(a) 10 clics automatiques} \\
   \end{tabular}
-  \caption{Image 0853 du test colorisée par les modèles C et E à partir des
-      mêmes clics généré de manière automatique. Sur l'entrée, les cercles rouges entourent les clics, chacun
-      étant un petit carré de la couleur réelle. Les prédictions sont montrées
-      sans annotation.}
+  \captionof{figure}{Image 0853 du test colorisée par les modèles C et UniColor à partir des
+      mêmes 10 clics généré de manière automatique.}
       \label{fig:pretrained_unet}
-\end{figure}
+\end{center}
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \section{Conclusion}
@@ -646,18 +644,21 @@ plusieurs couleurs plausibles. Le réseau, entraîné de zéro sur moins de 9000
 images, n'a pas de notion d'objet. Une région sans clic dont la couleur ne se
 déduit pas du gris, comme la tête de l'oiseau, ne peut pas être retrouvée.
 
-Un encodeur pré-entraîné (section~\ref{subsec:encodeur}) devrait aider la
-couleur à rester dans l'objet. Une L1 pondérée par la saturation de la vérité,
-ou une classification sur l'espace $ab$ quantifié~\cite{zhang2016colorful},
-viserait les couleurs ternes. Laisser l'utilisateur choisir la couleur de
-chaque clic rendrait l'outil utilisable sur de vraies photos en noir et blanc,
-pour lesquelles aucune image d'origine n'existe.
+Par ailleurs, l'ajout d'un sélecteur de couleur (section~\ref{subsec:propagation})
+rend l'outil directement utilisable sur des images en niveaux de gris sans
+référence couleur, tout en confirmant que nos modèles entraînés de zéro ont
+encore tendance à déborder sur les zones voisines de luminance similaire.
 
-Un modèle pré-entraîné reconnait mieux les contours des objects dans l'image.
-Sur les métriques choisis, les performances sont similaires à l'etat de l'art
-pour les modèles entraînés et pré-entraînés.
-\todo{Résumer ici ce qu'apportent l'encodeur pré-entraîné et le choix libre de la couleur, et où se situe notre modèle par rapport à
-UniColor. Retirer ensuite de ce paragraphe les pistes qui auront été testées.}
+L'utilisation d'un encodeur ResNet34 pré-entraîné (modèle C,
+section~\ref{subsec:encodeur}) permet de mieux contenir la couleur à
+l'intérieur des contours des objets et d'améliorer le score perceptuel, 
+au prix d'un PSNR plus faible. Enfin, nos modèles restent compétitifs face à
+UniColor~\cite{huang2022unicolor} sur les mêmes 10 clics comme vu en section~\ref{subsec:unicolor}.
+
+Pour limiter encore les couleurs ternes loin des clics, une piste future
+serait de remplacer la perte $L_1$ uniforme par une $L_1$ pondérée selon la
+saturation de la vérité terrain, ou par une classification sur l'espace $ab$
+quantifié~\cite{zhang2016colorful}.
 
 {
     \small
@@ -670,7 +671,9 @@ UniColor. Retirer ensuite de ce paragraphe les pistes qui auront été testées.
 \onecolumn
 \appendix
 
-\section{Ce que mesurent les métriques}
+\section{Annexes}
+
+\subsection{Ce que mesurent les métriques}
 \label{app:metriques}
 
 \begin{figure}[h!]
@@ -695,7 +698,7 @@ le LPIPS, mais le PSNR reste bon. Un décalage de 2 pixels est invisible et le
 LPIPS le confirme, alors que le PSNR et le SSIM chutent. Aucune métrique ne
 suffit seule, et nous les lisons ensemble avec les images.
 
-\section{Erreur quadratique et erreur absolue}
+\subsection{Erreur quadratique et erreur absolue}
 \label{app:mse}
 
 \begin{figure}[h!]
