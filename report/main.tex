@@ -361,11 +361,11 @@ dénormalisation) et non de l'apprentissage.
     Modèle & Entraînement & PSNR\,$\uparrow$ & SSIM\,$\uparrow$ & LPIPS\,$\downarrow$ \\
     \midrule
     A & DIV2K & 23,47 & 0,925 & 0,159 \\
-    B & DIV2K + ImageNet & \textbf{25,12} & 0,936 & \textbf{0,131} \\
+    B & DIV2K + ImageNet & 25,12 & 0,936 & 0,131 \\
     \midrule
-    C (ResNet34) & DIV2K + ImageNet & 22.09 & 0,924 & 0,127 \\
+    C (ResNet34) & DIV2K + ImageNet & 22.09 & 0,924 & {0,127} \\
     D (5 niveaux) & DIV2K + ImageNet & 24,94 & \textbf{0,937} & 0,134 \\
-    UniColor~\cite{huang2022unicolor} & ImageNet ILSVRC2012 & \todo{--} & \todo{--} & \todo{--} \\
+    UniColor~\cite{huang2022unicolor} & ImageNet ILSVRC2012 & \textbf{25,13} & 0.902 & \textbf{0.118} \\
     \bottomrule
   \end{tabular}
   \caption{Métriques sur les 100 images de test de DIV2K, avec les mêmes 10
@@ -478,11 +478,9 @@ l'objet.}
 \subsection{Encodeur pré-entraîné}
 \label{subsec:encodeur}
 
-\TODO{Remplacer l'encodeur par un ResNet34 pré-entraîné
-sur ImageNet (première convolution étendue à 4 canaux, entrée complétée à un
-multiple de 32). Remplir la ligne C du tableau~\ref{tab:resultats} et ajouter
+Pour le modèle C, nous avons entrainer une decodeur sur un encodeur ResNet34 pré-entraîné sur ImageNet. En entrée nous prenons des images RGB en gris avec un numbre de pixel où la vérité de terrain est donnée. \todo{Entrainement + Epochs... } Le nombre de pixels coloriés suit la même distribution que pour l'entrainement du modèle B. Sur les images de test, les resultats du modèle sur decrit dans le tableau~\ref{tab:resultats}.
 une comparaison A, B, C sur la même image. Hypothèse à vérifier : un encodeur
-qui reconnaît déjà les objets devrait garder la couleur dans l'objet cliqué.}
+qui reconnaît déjà les objets devrait garder la couleur dans l'objet cliqué.
 
 \subsection{U-Net à cinq niveaux}
 \label{subsec:unet5}
