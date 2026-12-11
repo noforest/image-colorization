@@ -8,23 +8,19 @@ SEED = 42
 
 def seed_everything(seed: int = SEED, deterministic: bool = False) -> None:
     """Fixe toutes les sources d'aléatoire du programme."""
-    random.seed(seed)                 # module random de Python
-    np.random.seed(seed)              # numpy (API globale)
-    torch.manual_seed(seed)           # torch CPU + toutes les GPU
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)           # CPU et tous les GPU
 
     if deterministic:                 # reproductibilité exacte sur GPU, mais plus lent
         torch.backends.cudnn.deterministic = True
         torch.backends.cudnn.benchmark = False
 
 def add_copy_button(fig):
-    """
-    Ajoute un bouton "presse-papier" à la barre d'outils ipympl (%matplotlib widget).
-    Le bouton exécute du Python côté serveur (SSH) qui n'a pas accès au presse-papier local :
-    il affiche donc sous la figure une image PNG statique, à copier par clic droit > Copier l'image.
-    """
+    """Bouton ipympl qui affiche la figure en PNG statique sous elle, pour la copier (utile en SSH)."""
     import sys
     if "ipykernel" not in sys.modules or not hasattr(fig.canvas.toolbar, "toolitems"):
-        return  # pas en mode widget : rien à faire
+        return   # pas en mode widget
     from io import BytesIO
     from ipywidgets import Output
     from IPython.display import Image, display
@@ -39,7 +35,7 @@ def add_copy_button(fig):
         with out:
             display(Image(data=buf.getvalue()))
 
-    toolbar.copy_png = copy_png   # appelé par nom quand on clique le bouton
+    toolbar.copy_png = copy_png   # appelé par son nom quand on clique sur le bouton
     toolbar.toolitems = list(toolbar.toolitems) + [
         ("Copy", "Image statique en dessous (clic droit > Copier l'image)", "clipboard", "copy_png")
     ]

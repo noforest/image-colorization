@@ -16,7 +16,7 @@ def _hex_to_rgb(h):
 
 def interactive_colorize(model, image_path, device, max_clicks=10):
     """
-    Clic gauche sur le panneau « Prédiction » : ajoute un clic de la couleur du ColorPicker,
+    Clic gauche sur le panneau "Prédiction" : ajoute un clic de la couleur du ColorPicker,
     ou recolore la croix la plus proche si on clique dessus (10 clics max).
     Panneaux : image de référence (couleur) | entrée du modèle | prédiction (cliquable)
     """
@@ -66,7 +66,7 @@ def interactive_colorize(model, image_path, device, max_clicks=10):
         for sc in scatters:
             sc.set_offsets(offs)
             sc.set_facecolors(fcs)
-        fig.suptitle(f"{len(points)}/{max_clicks} clics - clique sur l'image « Prédiction du modèle »", color="black")
+        fig.suptitle(f"{len(points)}/{max_clicks} clics - clique sur l'image \"Prédiction du modèle\"", color="black")
         save_clicks(image_path, points, rgbs)
         fig.canvas.draw_idle()
 
@@ -94,7 +94,7 @@ def interactive_colorize(model, image_path, device, max_clicks=10):
             state["sel"] = len(points) - 1
         else:                                               # limite atteinte
             fig.suptitle(f"Limite de {max_clicks} clics atteinte : clique sur une croix pour la recolorer\n"
-                         f"ou clique sur « Valider » pour voir le rendu final sans les points", 
+                         f"ou clique sur \"Valider\" pour voir le rendu final sans les points",
                          color="red")
             fig.canvas.draw_idle()
             return

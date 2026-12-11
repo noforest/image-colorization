@@ -20,7 +20,6 @@ from scripts.to_lab import convert_to_rgb
 
 MODEL_SAVE_PATH = DATA_DIR / "model_weights"
 
-# NOTE: COMPRENDRE cette fonction
 def to_rgb(L, ab):
     """Batch normalisé L (N,1,H,W) + ab (N,2,H,W) -> RGB (N,3,H,W) dans [0, 1]."""
     rgb = []
@@ -32,23 +31,15 @@ def to_rgb(L, ab):
 def split_train_valid():
     """80 % train / 20 % valid de colored/train, toujours le même (graine SEED)."""
     paths = np.asarray(sorted(C_TRAIN_PATH_IMAGES.iterdir()))
-    rng = np.random.default_rng(SEED) # rng dédié: split identique quoi qu'il se passe avant (np.random.seed n'affecte pas default_rng)
+    rng = np.random.default_rng(SEED)   # rng dédié : split identique quoi qu'il se passe avant (np.random.seed n'affecte pas default_rng)
     idx_shuffle = rng.permutation(len(paths))
     eighty = int(len(paths) * 0.8)
     return paths[idx_shuffle][:eighty], paths[idx_shuffle][eighty:]
 
 
 class UNet(nn.Module):
-    """
-    - idée: https://miro.medium.com/v2/resize:fit:720/format:webp/1*1wV5-9EVb_3KmNjfuoTqkw.png
-    - sortie = (taille - kernel + 2*padding) / stride + 1
-        ex pour MaxPool2d(2) : stride par défaut c'est 1
-
-    - cf: https://github.com/uygarkurt/UNet-PyTorch/blob/main/unet.py
-    [essayer de le refaire comme un grand ouaaaaaaai]
-    """
+    """U-Net à 4 (ou 5) niveaux : entrée L + ab des clics + masque, sortie ab."""
     def __init__(self, in_channels=4, n_layers=4):
-
         super().__init__()
         self.n_layers = n_layers
 
@@ -77,7 +68,7 @@ class UNet(nn.Module):
             self.upconv1 = UpConv(128, 64)
 
 
-        self.out = nn.Conv2d(64, out_channels=2, kernel_size=1) # nb de classes = 2 ==> couleurs a, b
+        self.out = nn.Conv2d(64, out_channels=2, kernel_size=1)   # nb de classes = 2 ==> couleurs a, b
         self.activation = Tanh()
 
     def forward(self, x):
@@ -108,8 +99,6 @@ class UNet(nn.Module):
 
         out = self.out(up1)
         return self.activation(out)
-
-
 
     def fit(self, device="cuda" if torch.cuda.is_available() else "cpu", patience=10, imagenet=False):
         LEARNING_RATE = 3e-4
@@ -179,14 +168,13 @@ class UNet(nn.Module):
                     loss = criterion(y_pred, labels)
                     val_running_loss += loss.item()
 
-                    pred_rgb = to_rgb(img[:, 0:1], y_pred) # même chose que img[:, 0:1, :, :]
+                    pred_rgb = to_rgb(img[:, 0:1], y_pred)   # même chose que img[:, 0:1, :, :]
                     true_rgb = to_rgb(img[:, 0:1], labels)
                     psnr.update(pred_rgb, true_rgb)
                     ssim.update(pred_rgb, true_rgb)
                     lpips.update(pred_rgb, true_rgb)
 
                 val_loss = val_running_loss / (idx + 1)
-
 
             history["train_loss"].append(train_loss)
             history["val_loss"].append(val_loss)
@@ -200,7 +188,6 @@ class UNet(nn.Module):
             print(f"PSNR {history['val_psnr'][-1]:.2f} | SSIM {history['val_ssim'][-1]:.3f} | LPIPS {history['val_lpips'][-1]:.3f}")
             print("-"*30)
             (MODEL_SAVE_PATH / f"model{timestamp}_history.json").write_text(json.dumps(history, indent=1))
-
 
             if val_loss < best_valid_loss:
                 best_valid_loss = val_loss
@@ -222,18 +209,11 @@ class UNet(nn.Module):
 
 
     def fit_overfit(self, n_images=3, iterations=500, device="cuda" if torch.cuda.is_available() else "cpu"):
-        """
-        Test de bon fonctionnement : apprendre par coeur les n_images premières images du train.
-
-        Images entières (split="test" : pas de crop ni d'augmentation), 10 clics fixes (auto_clicks),
-        pas de validation ni d'early stopping. Si la sortie n'est pas quasi identique à l'originale,
-        c'est un bug dans la chaîne Lab -> clics -> UNet -> loss -> dénormalisation.
-        Renvoie les chemins des images utilisées.
-        """
+        """Test de bon fonctionnement : apprendre par coeur les n_images premières images du train."""
         paths = split_train_valid()[0][:n_images]
         dataset = MyDataset(paths, split="test", n_clicks=10)
-        samples = []                                
-        for i in range(len(dataset)):               
+        samples = []
+        for i in range(len(dataset)):
             x, y = dataset[i]
             samples.append((x.unsqueeze(0).to(device), y.unsqueeze(0).to(device)))
 
@@ -257,7 +237,6 @@ class UNet(nn.Module):
 
 
     def test(self, device="cuda" if torch.cuda.is_available() else "cpu"):
-
         criterion = nn.L1Loss()
 
         test_paths = np.asarray(sorted(C_TEST_PATH_IMAGES.iterdir()))
@@ -266,7 +245,6 @@ class UNet(nn.Module):
                                       batch_size=1,
                                       num_workers=4,
                                       shuffle=False)
-
 
         psnr = PeakSignalNoiseRatio(data_range=1.0).to(device)
         ssim = StructuralSimilarityIndexMeasure(data_range=1.0).to(device)
@@ -278,7 +256,6 @@ class UNet(nn.Module):
         test_running_loss = 0
         results = {}
         with torch.no_grad():
-
             for idx, (image, labels) in enumerate(tqdm(test_dataloader)):
                 img = image.to(device)
                 labels = labels.to(device)

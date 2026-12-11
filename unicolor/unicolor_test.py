@@ -18,11 +18,11 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 SRC_DIR = (SCRIPT_DIR / "../../src").resolve()
 PROJECT_ROOT = SRC_DIR.parent
 
-# Put these first so project modules are found consistently.
+# pour importer auto_clicks depuis src/
 sys.path.insert(0, str(PROJECT_ROOT))
 sys.path.insert(0, str(SRC_DIR))
 
-from hints import auto_clicks  # or import from your own module
+from hints import auto_clicks
 
 
 INPUT_DIR = Path("../data/colored/test")
@@ -33,7 +33,7 @@ N_CLICKS = 10
 
 
 def to_metric_tensor(image, device):
-    """RGB uint8/PIL image -> float tensor (1, 3, H, W), range [0, 1]."""
+    """Image RGB uint8 ou PIL -> tenseur (1, 3, H, W) dans [0, 1]."""
     if isinstance(image, Image.Image):
         image = np.array(image.convert("RGB"))
     image = np.asarray(image)
@@ -49,36 +49,6 @@ def to_metric_tensor(image, device):
         .unsqueeze(0)
         .to(device)
     )
-
-
-def make_unicolor_hints(rgb_image, click_positions, size=256):
-    """
-    rgb_image: PIL RGB image at original resolution
-    click_positions: [(y, x), ...] from auto_clicks()
-    Returns UniColor points: [{"index": [y, x], "color": [r, g, b]}, ...]
-    """
-    original_w, original_h = rgb_image.size
-    rgb_resized = rgb_image.resize((size, size), Image.Resampling.LANCZOS)
-
-    points = []
-    for y, x in click_positions:
-        # Map original-image coordinates onto the resized RGB image.
-        y_resized = min(int(y * size / original_h), size - 1)
-        x_resized = min(int(x * size / original_w), size - 1)
-
-        # UniColor's hint grid is 16 x 16; each grid location is 16 pixels apart.
-        grid_y = min(y_resized // 16, 15)
-        grid_x = min(x_resized // 16, 15)
-
-        # Use the RGB color at the corresponding location in the resized image.
-        rgb = rgb_resized.getpixel((x_resized, y_resized))
-
-        points.append({
-            "index": [grid_y * 16, grid_x * 16],
-            "color": list(rgb),
-        })
-
-    return points
 
 
 def main():
@@ -108,27 +78,24 @@ def main():
     )
 
     for path in image_paths:
-        # Keep the RGB reference for hint colors and evaluation.
         reference = Image.open(path).convert("RGB")
         reference_256 = reference.resize((SIZE, SIZE), Image.Resampling.LANCZOS)
         ref_np = np.asarray(reference_256)
 
-        # UniColor receives grayscale.
         gray = reference.convert("L").resize(
             (SIZE, SIZE), Image.Resampling.LANCZOS
         )
 
-        # auto_clicks returns (y, x) coordinates in original-image space.
+        # mêmes clics automatiques que pour nos modèles, en coordonnées de l'image d'origine
         clicks = auto_clicks(str(path), n=N_CLICKS)
         original_w, original_h = reference.size
 
         hints = []
         for y, x in clicks:
-            # Map to the model's 16x16 hint grid; each grid cell is 16 pixels.
+            # UniColor place les indices sur une grille 16x16 (cases de 16 pixels)
             grid_y = min(int(y * 16 / original_h), 15)
             grid_x = min(int(x * 16 / original_w), 15)
 
-            # Sample the hint color from the original RGB image.
             color_rgb = reference.getpixel((min(x, original_w - 1),
                                             min(y, original_h - 1)))
 
@@ -162,7 +129,7 @@ def main():
         pred_t = to_metric_tensor(result_np, device)
         ref_t = to_metric_tensor(ref_np, device)
 
-        # Grayscale baseline represented as three-channel RGB.
+        # référence : l'image en gris, sur 3 canaux
         gray_rgb = np.repeat(np.asarray(gray)[..., None], 3, axis=2)
         gray_t = to_metric_tensor(gray_rgb, device)
 

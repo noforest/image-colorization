@@ -10,7 +10,7 @@ class DoubleConv(nn.Module):
             nn.GroupNorm(32, out_channels),   # stats de l'image en cours, en train comme en eval
             nn.ReLU(inplace=True),
             nn.Conv2d(out_channels, out_channels, kernel_size=3, padding=1),
-            nn.GroupNorm(32, out_channels),   # stats de l'image en cours, en train comme en eval
+            nn.GroupNorm(32, out_channels),
             nn.ReLU(inplace=True)
         )
 
@@ -28,7 +28,7 @@ class DownConv(nn.Module):
         down = self.conv(x)
         p = self.pool(down)
 
-        return down, p  # down permet de garder la conv pour la skip connexion
+        return down, p   # down permet de garder la conv pour la skip connection
 
 
 class UpConv(nn.Module):
@@ -44,5 +44,5 @@ class UpConv(nn.Module):
 
         x1 = F.pad(x1, [diffX // 2, diffX - diffX // 2, diffY // 2, diffY - diffY // 2])
 
-        x = torch.cat([x1, x2], 1) # NOTE : /!\ on colle la conv du down par la droite, vaut-il mieux que ce soit par la gauche ??
+        x = torch.cat([x1, x2], 1)
         return self.conv(x)
