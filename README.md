@@ -85,12 +85,19 @@ terminer. Pour refaire les clics, il suffit de supprimer le JSON.
 Sans --load-model, main.py charge le .pt le plus récent de data/model_weights.
 Le nombre de niveaux du U-Net (4 ou 5) est lu dans les poids.
 
-Interface interactive, où l'on choisit la couleur de chaque clic avec un
-sélecteur de couleur et où la prédiction se met à jour à chaque clic. Elle a
-besoin de Jupyter (ipympl et ipywidgets). Le plus simple est d'ouvrir
-src/main.py dans VS Code et de lancer les cellules (marqueurs #%%) dans la
-fenêtre interactive. Les arguments sont alors ceux écrits dans la branche
-Jupyter de main.py, avec deux autres exemples en commentaire.
+Interface interactive (choix de la couleur de chaque clic, prédiction mise à
+jour à chaque clic). Elle ne marche que dans Jupyter. Avec le venv activé :
+
+    pip install jupyterlab
+    jupyter lab
+
+puis dans un notebook :
+
+    %run src/main.py
+
+On peut aussi lancer les cellules #%% de src/main.py dans VS Code. Les
+arguments sont ceux écrits dans la branche Jupyter de main.py, à modifier pour
+changer d'image ou de modèle.
 
 Modèle C (encodeur pré-entraîné), mêmes conditions de test que les autres :
 
