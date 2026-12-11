@@ -31,10 +31,7 @@ warnings.filterwarnings(
     )
 
 class RGBInputDataset(MyDataset):
-    """
-    Return RGB model input while retaining the original Lab channels.
-    The pretrained model expects RGB images as input
-    """
+    """Renvoie l'entrée en RGB pour l'encodeur pré-entraîné, en gardant les canaux Lab d'origine."""
 
     def __getitem__(self, index):
         x_lab, target_ab = super().__getitem__(index)  # x_lab: (4, H, W)
@@ -50,11 +47,8 @@ class RGBInputDataset(MyDataset):
 
 
 class LabInput(nn.Module):
-    """Entrée 4 canaux de nos UNet (L, ab des clics, masque) -> RGB pour l'encodeur ResNet34.
-
-    Même conversion que RGBInputDataset (le masque est ignoré). Permet d'évaluer le modèle
-    pré-entraîné avec UNet.test et show_model.predict, dans les mêmes conditions que A, B, D.
-    """
+    """Entrée 4 canaux de nos U-Net -> RGB pour le ResNet34 (le masque est ignoré).
+    Permet d'évaluer le modèle C avec UNet.test et predict, comme A, B et D."""
     def __init__(self, model):
         super().__init__()
         self.model = model
@@ -83,14 +77,12 @@ def build_model(device, encoder_weights="imagenet"):
     return model
 
 def lab_batch_to_rgb_tensor(L_norm, ab_norm, device):
-    # Inputs: L (N,1,H,W), ab (N,2,H,W)
+    """L (N,1,H,W) et ab (N,2,H,W) normalisés -> RGB (N,3,H,W)."""
     L = L_norm[:, 0].detach().cpu().numpy() * 50.0 + 50.0
     ab = ab_norm.detach().cpu().numpy() * 110.0
 
     lab = np.stack([L, ab[:, 0], ab[:, 1]], axis=-1).astype(np.float32)
     rgb = np.clip(lab2rgb(lab), 0.0, 1.0)
-
-    # TorchMetrics expects NCHW.
     return torch.from_numpy(rgb).permute(0, 3, 1, 2).float().to(device)
 
 
@@ -176,7 +168,6 @@ def train_model(model, train_loader, valid_loader, device, epochs=50, patience=1
                     ssim_metric.update(target_img, pred_img)
                     lpips_metric.update(pred_rgb, target_rgb)
 
-
         val_l1 = val_l1_sum / max(val_batches, 1)
         val_psnr = psnr_metric.compute().item()
         val_ssim = ssim_metric.compute().item()
@@ -190,7 +181,6 @@ def train_model(model, train_loader, valid_loader, device, epochs=50, patience=1
 
         with open(history_path, "w") as f:
             json.dump(history, f, indent=2)
-
 
         tqdm.write(
             f"Epoch {epoch + 1}/{epochs}: "
@@ -229,14 +219,12 @@ def run_test(model, test_loader, device):
         x_rgb = x_rgb.to(device)
         x_lab = x_lab.to(device)
 
-        # The model receives the RGB image.
         pred_ab = model(x_rgb)
 
-        # Use the original Lab tensor for luminance and hint channels.
         L = x_lab[0, 0].cpu().numpy() * 50.0 + 50.0
         ab = pred_ab[0].cpu().numpy() * 110.0
 
-        # Preserve hint colors from the original four-channel Lab input.
+        # on remet la couleur exacte des clics
         hint_mask = x_lab[0, 3].cpu().numpy() > 0.5
         hint_ab = x_lab[0, 1:3].cpu().numpy() * 110.0
         ab[:, hint_mask] = hint_ab[:, hint_mask]
@@ -253,7 +241,6 @@ def run_test(model, test_loader, device):
         plt.axis("off")
         plt.title("Colorized result")
         plt.show()
-        # plt.imsave("outputs/colorized.png", rgb)
 
 def main():
     parser = argparse.ArgumentParser()
@@ -272,11 +259,11 @@ def main():
     if args.eval:   # avant la lecture de data/colored/train, inutile ici
         from model import UNet
         device = "cuda" if torch.cuda.is_available() else "cpu"
-        UNet.test(load_lab_input(args.eval, device), device)   # UNet.test n'utilise que self(x), self.to, self.eval
+        UNet.test(load_lab_input(args.eval, device), device)   # UNet.test n'utilise que self(x), self.to et self.eval
         return
 
     train_image_paths = np.asarray(sorted(C_TRAIN_PATH_IMAGES.iterdir()))
-    train_image_paths = np.concatenate([train_image_paths, sorted(IMAGENET_TRAIN_PATH.iterdir())]) # train with the imagenet images
+    train_image_paths = np.concatenate([train_image_paths, sorted(IMAGENET_TRAIN_PATH.iterdir())])   # on entraîne aussi sur les images ImageNet
     valid_image_paths = np.asarray(sorted(C_TEST_PATH_IMAGES.iterdir()))
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")

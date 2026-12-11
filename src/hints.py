@@ -15,12 +15,8 @@ import random
 CLICKS_DIR = ROOT_DIR / "clicks"   # hors de data/ pour être versionné
 
 def make_hints(ab, points, s=3, colors=None):
-    """
-    ab : (2, H, W) normalisé, points : [(y, x), ...]
-    colors : None ou liste alignée sur points de (a, b) NORMALISÉS (/110) ou None.
-             None -> couleur moyenne de la vérité autour du point (comportement d'origine).
-    Renvoie ab_hint (2, H, W) et masque (1, H, W).
-    """
+    """Carrés (2s+1)x(2s+1) autour de chaque point. Couleur imposée (a, b normalisés)
+    ou, si None, couleur moyenne de la vérité. Renvoie ab_hint (2, H, W) et masque (1, H, W)."""
     _, H, W = ab.shape
     ab_hint = torch.zeros_like(ab)
     masque = torch.zeros(1, H, W)
@@ -36,7 +32,6 @@ def make_hints(ab, points, s=3, colors=None):
     return ab_hint, masque
 
 
-
 def clicks_file(image_path):
     return CLICKS_DIR / f"{Path(image_path).stem}.json"
 
@@ -47,10 +42,7 @@ def rgb_to_ab(rgb):
 
 
 def load_clicks(image_path):
-    """
-    Renvoie (points, rgbs). Ancien format [y, x] -> rgb = None.
-    Nouveau format {"y":.., "x":.., "rgb":[r,g,b]}.
-    """
+    """Renvoie (points, rgbs). Accepte [y, x] (rgb = None) ou {"y", "x", "rgb"}."""
     f = clicks_file(image_path)
     if not f.exists():
         return [], []
@@ -72,14 +64,10 @@ def save_clicks(image_path, points, rgbs):
     clicks_file(image_path).write_text(json.dumps(data))
 
 def pick_clicks(image_path, n=10):
-    """
-    Saisie des clics SANS bloquer le kernel (pour Jupyter + %matplotlib widget, ex. en SSH).
-    plt.ginput bloque le kernel alors que les clics ipympl doivent justement être traités
-    par ce kernel => interblocage, ginput ne rend jamais la main.
-    Ici un callback enregistre le JSON à chaque clic : clic gauche = ajouter, clic droit = annuler.
-    """
+    """Saisie non bloquante des clics dans Jupyter (plt.ginput bloque le kernel ipympl).
+    Clic gauche : ajouter, clic droit : annuler. Le JSON est réécrit à chaque clic."""
     from IPython import get_ipython
-    get_ipython().run_line_magic("matplotlib", "widget")   # seul cas qui a besoin d'une figure cliquable
+    get_ipython().run_line_magic("matplotlib", "widget")
     f = clicks_file(image_path)
     CLICKS_DIR.mkdir(exist_ok=True)
     pts = []
@@ -128,7 +116,7 @@ def get_clicks(image_path, n=10):
     return pts
 
 
-def auto_clicks(image_path, n=10, epsion=0.0, gaussian=False):
+def auto_clicks(image_path, n=10, epsilon=0.0, gaussian=False):
     """
     Renvoie [(y, x), ...] : le centre des n plus grands segments Felzenszwalb de l'image.
     Epsilon Greedy: avec facteur espilon, on choisis une point random de distribution uniforme
@@ -136,7 +124,7 @@ def auto_clicks(image_path, n=10, epsion=0.0, gaussian=False):
     nous avons pas tester l'effet de clics random (independament de la distribution) dans nos testes, c'est pour ça qu'on a laisser epsilon=0.0
     en valeur par default
     """
-    img = io.imread(image_path)[..., :3]     # segmentation EN COULEUR (en gris, bleu et beige de même luminosité se confondent)
+    img = io.imread(image_path)[..., :3]     # segmentation en couleur : en gris, deux couleurs de même luminosité se confondent
     H, W = img.shape[:2]
     segments = felzenszwalb(img, scale=300, sigma=0.8, min_size=int(0.002 * H * W))
 
@@ -144,7 +132,7 @@ def auto_clicks(image_path, n=10, epsion=0.0, gaussian=False):
 
     points = []
     for _ in range(n):
-        if random.random() < epsion:
+        if random.random() < epsilon:
             if not gaussian:
                 points.append((random.randint(0, H), random.randint(0, W)))
             else:
@@ -159,7 +147,4 @@ def auto_clicks(image_path, n=10, epsion=0.0, gaussian=False):
         dist = ndi.distance_transform_edt(np.pad(segments == label, 1))[1:-1, 1:-1]   # pad : bord image = bord segment
         points.append(np.unravel_index(dist.argmax(), dist.shape))
 
-    points = [(int(x), int(y)) for x, y in points]
-
-
-    return points
+    return [(int(y), int(x)) for y, x in points]

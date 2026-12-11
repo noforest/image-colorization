@@ -21,23 +21,22 @@ if __name__ == "__main__":
     parser.add_argument("--imagenet", action="store_true", help="avec --retrain : ajoute les images ImageNet (data/imagenet/train) au train")
     parser.add_argument("--overfit", type=int, metavar="N", help="test de bon fonctionnement : apprendre par coeur les N premières images du train puis les afficher")
     parser.add_argument("--interactive", action="store_true", help="interface : clic + ColorPicker, prédiction mise à jour à chaque clic (avec --image)")
-    parser.add_argument("--fifth_layer", action="store_true", help="Active l'entraînement avec 5 couches -- option utilisable que pour train le modèle")
+    parser.add_argument("--fifth_layer", action="store_true", help="active l'entraînement avec 5 couches (option utilisable seulement pour entraîner le modèle)")
 
     if "ipykernel" in sys.modules:
         # inline : images PNG statiques, s'affichent toujours dans la fenêtre interactive (même en SSH).
         # Le mode widget (ipympl) n'est activé que dans pick_clicks, quand il faut cliquer sur l'image.
         get_ipython().run_line_magic("matplotlib", "inline")
-        # args, _ = parser.parse_known_args(["--load-model", "data/model_weights/1_model20261117-1613.pt", "--image", "data/colored/test/0850x2.png"])  # TEST: tester image ici
-        # args, _ = parser.parse_known_args(["--load-model", "data/model_weights/6_model_div2k_imagenet_1205-1638.pt", "--image", "data/colored/train/img_07998.jpg", "--test"])  # TEST: tester image ici
-        # args, _ = parser.parse_known_args(["--overfit", "3"])  # TEST: tester image ici
+        # Exemples, à décommenter à la place de la ligne active :
+        # args, _ = parser.parse_known_args(["--load-model", "data/model_weights/6_model_div2k_imagenet_1205-1638.pt", "--test"])   # métriques sur les 100 images de test
+        # args, _ = parser.parse_known_args(["--load-model", "data/model_weights/5_model_div2k_1203-1937.pt", "--image", "data/colored/test/0853x2.png", "--test"])   # une image avec 10 clics auto
         args, _ = parser.parse_known_args(["--load-model", "data/model_weights/6_model_div2k_imagenet_1205-1638.pt", "--image", "data/colored/test/0851x2.png", "--interactive"])
     else:
         args, _ = parser.parse_known_args()
 
-
     seed_everything()
 
-    n_layers = 5 if args.fifth_layer else 4 # par défaut le nombre de couches est 4.
+    n_layers = 5 if args.fifth_layer else 4   # par défaut le nombre de couches est 4
     model = UNet(in_channels=4, n_layers=n_layers).to(device)
     if args.overfit is not None:
         for path in model.fit_overfit(n_images=args.overfit, device=device):
@@ -46,7 +45,7 @@ if __name__ == "__main__":
     if args.retrain:
         history = model.fit(imagenet=args.imagenet)
         show_metrics(history)
-    else: # on prend le .pt le + récent
+    else:   # on prend le .pt le plus récent
         pt_files = sorted(p for p in MODEL_SAVE_PATH.glob("*.pt") if "overfit" not in p.name)   # jamais le modèle de test d'overfit par défaut
         if args.load_model is not None:
             model_path = Path(args.load_model)
@@ -55,7 +54,7 @@ if __name__ == "__main__":
         elif pt_files:
             model_path = pt_files[-1]
         else:
-            sys.exit("Aucun .pt trouvé: relancer avec --retrain")
+            sys.exit("Aucun .pt trouvé : relancer avec --retrain")
         state = torch.load(model_path, map_location=device)
         # nb de couches lu dans les poids : pas besoin de --fifth_layer au chargement
         n_layers = 5 if any(k.startswith("downconv5.") for k in state) else 4
@@ -71,9 +70,8 @@ if __name__ == "__main__":
         if not image_path.is_absolute():
             image_path = ROOT_DIR / image_path
 
-        # show_image(model, image_path, device)
         if args.interactive:
-                    interactive_colorize(model, image_path, device)
+            interactive_colorize(model, image_path, device)
         else:
             show_image(model, image_path, device, test=args.test, show_hints=True)
 # %%

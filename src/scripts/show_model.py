@@ -6,15 +6,14 @@ from skimage import io, color
 import numpy as np
 import matplotlib.pyplot as plt
 from matplotlib.ticker import MaxNLocator
-import torchvision.transforms.functional as F
-from hints import *
+from hints import auto_clicks, get_clicks, load_clicks, rgb_to_ab
 from utils import add_copy_button
 
 def predict(model, image_path, clicks, colors=None, device="cpu", img_rgb=None):
     """
     clicks : [(y, x), ...] en coordonnées de l'image d'origine
     colors : None ou [(a, b) Lab ou None, ...] aligné sur clicks
-    Renvoie (entrée avec clics en RGB, prédiction RGB, ab prédit pleine résolution (H, W, 2)).
+    Renvoie l'entrée avec les clics en RGB, la prédiction en RGB et le ab prédit (H, W, 2).
     """
     if img_rgb is None:
         img_rgb = io.imread(image_path)[..., :3]
@@ -36,7 +35,6 @@ def predict(model, image_path, clicks, colors=None, device="cpu", img_rgb=None):
     return input_rgb, convert_to_rgb(pred), pred[..., 1:3].copy()
 
 def show_image(model, image_path, device, test=False, show_hints=False, save_path=None):
-
     img_rgb = io.imread(image_path)[..., :3]
 
     if test:
@@ -50,11 +48,11 @@ def show_image(model, image_path, device, test=False, show_hints=False, save_pat
 
     x_wo_mask_rgb, img_pred_rgb, _ = predict(model, image_path, clicks, colors, device, img_rgb)
 
-    # 4. Tracer les 3 figures
+    # Tracer les 3 figures
     fig, axes = plt.subplots(1, 3, figsize=(15, 4))
     titles = [
         f"Image d'origine {img_rgb.shape[:-1]}",
-        f"Entrée avec qlq points de couleurs {x_wo_mask_rgb.shape[:-1]}",
+        f"Entrée avec quelques points de couleur {x_wo_mask_rgb.shape[:-1]}",
         f"Image prédite colorisée {img_pred_rgb.shape[:-1]}",
     ]
     images = [img_rgb, x_wo_mask_rgb, img_pred_rgb]
@@ -80,7 +78,7 @@ def show_image(model, image_path, device, test=False, show_hints=False, save_pat
 
 def show_metrics(history):
     """
-    - history de fit()  : listes (1 valeur par epoch) => courbes, train & valid superposées pour la loss
+    - history de fit()  : listes (1 valeur par epoch) => courbes, train et valid superposées pour la loss
     - results de test() : {"test_loss": .., "psnr": .., ...} => une barre par métrique avec sa valeur
     Chaque subplot a sa propre échelle (sinon PSNR ~25 écraserait SSIM ~0.9).
     """

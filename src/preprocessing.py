@@ -5,7 +5,6 @@ import torchvision.transforms.functional as F
 from skimage import io, color
 import numpy as np
 import math
-from pathlib import Path
 from hints import make_hints, auto_clicks
 from utils import ROOT_DIR
 
@@ -13,7 +12,7 @@ DATA_DIR = ROOT_DIR / "data"
 C_TRAIN_PATH_IMAGES = DATA_DIR / "colored" / "train"
 C_TEST_PATH_IMAGES = DATA_DIR / "colored" / "test"
 IMAGENET_TRAIN_PATH = DATA_DIR / "imagenet" / "train"
-RESIZE = 256        # côté court : le crop 256 garde ~toute l'image => n clics par crop ≈ n clics par image
+RESIZE = 256        # côté court : le crop 256 garde ~toute l'image => n clics par crop ~ n clics par image
 SIZE_CROP = 256
 
 def resized_shape(h, w, size=RESIZE):
@@ -24,16 +23,7 @@ def resized_shape(h, w, size=RESIZE):
 
 
 def denormalize_test_image(img_tensor: torch.Tensor, shape_original) -> torch.Tensor:
-
-    """
-    L  = (lab[0:1] + 1.0) * 50.0  # [0,100] <- [-1,1]
-    ab = lab[1:3] * 110.0
-
-    - img_tensor a été redimensionnée par Resize(RESIZE) puis "arrondie" au multiple de 32
-    supérieur par PadToMultiple(32) ==> on enlève le padding puis on remet à la taille d'origine
-    - shape_original est tirée d'un NDArray donc de la forme (H, W, ..)
-    """
-
+    """Annule le padding, le Resize et la normalisation. shape_original est de la forme (H, W, ...)."""
     h_r, w_r = resized_shape(shape_original[0], shape_original[1])
     img_tensor = img_tensor[..., :h_r, :w_r]            # enlève le padding de PadToMultiple
     img_tensor = torch.nn.functional.interpolate(        # annule le Resize
@@ -58,7 +48,7 @@ class PadToMultiple(transforms.Pad):
         if h % self.m != 0:
             pad_h = self.m - (h % self.m)   # combien de px à rajouter pour que ce soit un multiple de m
         else:
-            pad_h = 0                       # si multiple de 8 alors ne pas rajouter de padding inutile
+            pad_h = 0                       # si déjà multiple de m, pas de padding inutile
 
         if w % self.m != 0:
             pad_w = self.m - (w % self.m)
@@ -67,7 +57,6 @@ class PadToMultiple(transforms.Pad):
 
         self.padding = (0, 0, pad_w, pad_h)   # (gauche, haut, droite, bas)
         return F.pad(img, self.padding, self.fill, self.padding_mode)
-
 
 
 class MyDataset(Dataset):
@@ -119,8 +108,6 @@ class MyDataset(Dataset):
 
             self.aug_transform = None
 
-
-
     def __len__(self):
         return len(self.image_paths) * (1 + self.n_aug)
 
@@ -159,13 +146,11 @@ class MyDataset(Dataset):
 
         # clics dans le train / validation
         else:
-            # Clics simulés (Zhang 2017), position uniforme dans le crop, jamais 0 clic.
-            # n = 1 + géom(p) : ~1/p clics par crop en moyenne (p = 1/8 => ~8, cohérent avec
-            # 10 clics sur l'image entière au test, puisque le crop 256 couvre ~toute l'image).
-            # valid : graine fixe => val loss comparable d'une epoch à l'autre.
+            # n = 1 + géom(p) clics placés uniformément dans le crop (~8 en moyenne pour p = 1/8)
+            # valid : graine fixe pour que la val loss soit comparable d'une epoch à l'autre
             g = None if self.split == "train" else torch.Generator().manual_seed(index)
             u = torch.rand(1, generator=g).item()
-            # par inversion : P(n - 1 >= k) = (1-p)^k ; 1 - u car u peut valoir 0
+            # par inversion : P(n - 1 >= k) = (1-p)^k, et 1 - u car u peut valoir 0
             n = 1 + int(math.log(1 - u) / math.log(1 - self.p_geom))
             idx = torch.randperm(H * W, generator=g)[:n]
             points = torch.stack([idx // W, idx % W], dim=1).tolist()
