@@ -488,17 +488,18 @@ celle de l'image.
 
 \begin{center}
   \setlength{\tabcolsep}{1pt}
-  \newcommand{\prop}[1]{\includegraphics[width=0.325\linewidth]{figures/#1}}
-  \begin{tabular}{ccc}
-    Entrée & Modèle A & Modèle B \\
-    \prop{prop_reel_in.png} & \prop{prop_reel_A.png} & \prop{prop_reel_B.png} \\
-    \multicolumn{3}{c}{(a) clic de la couleur réelle (bleu-gris)} \\[2pt]
-    \prop{prop_rouge_in.png} & \prop{prop_rouge_A.png} & \prop{prop_rouge_B.png} \\
-    \multicolumn{3}{c}{(b) clic rouge choisi par l'utilisateur} \\
+  \newcommand{\prop}[1]{\includegraphics[width=0.49\linewidth]{figures/#1}}
+  \begin{tabular}{cc}
+    Modèle A & Modèle B \\
+    \prop{prop_reel_A.png} & \prop{prop_reel_B.png} \\
+    \multicolumn{2}{c}{(a) clic de la couleur réelle (bleu-gris)} \\[2pt]
+    \prop{prop_rouge_A.png} & \prop{prop_rouge_B.png} \\
+    \multicolumn{2}{c}{(b) clic rouge choisi par l'utilisateur} \\
   \end{tabular}
-  \captionof{figure}{Image 0850 du test colorisée par A et B à partir d'un seul clic,
-    entouré en rouge, posé sur le wagon, d'abord avec sa couleur réelle puis
-    avec un rouge imposé.}
+  \captionof{figure}{Image 0850 du test colorisée par A et B à partir d'un seul
+    clic, posé au milieu du flanc du wagon de premier plan (là où apparaît la
+    tache rouge en (b)), d'abord avec sa couleur réelle puis avec un rouge
+    imposé.}
   \label{fig:propagation}
 \end{center}
 
@@ -586,17 +587,16 @@ un champ plus large ne voit pas plus d'informations.
 
 \begin{center}
   \setlength{\tabcolsep}{1pt}
-  \newcommand{\ed}[1]{\includegraphics[width=0.325\linewidth]{figures/#1}}
-  \begin{tabular}{ccc}
-    Entrée & Modèle B & Modèle D \\
-    \ed{ex_auto_in.png} & \ed{ex_auto_B.png} & \ed{ex_auto_D.png} \\
-    \multicolumn{3}{c}{(a) 10 clics automatiques} \\[2pt]
-    \ed{ex_user_in.png} & \ed{ex_user_B.png} & \ed{ex_user_D.png} \\
-    \multicolumn{3}{c}{(b) clics placés par un utilisateur} \\
+  \newcommand{\ed}[1]{\includegraphics[width=0.49\linewidth]{figures/#1}}
+  \begin{tabular}{cc}
+    Modèle B & Modèle D \\
+    \ed{ex_auto_B.png} & \ed{ex_auto_D.png} \\
+    \multicolumn{2}{c}{(a) 10 clics automatiques (entrée de la figure~\ref{fig:cu})} \\[2pt]
+    \ed{ex_user_B.png} & \ed{ex_user_D.png} \\
+    \multicolumn{2}{c}{(b) clics d'un utilisateur (entrée de la figure~\ref{fig:exemples}b)} \\
   \end{tabular}
-  \captionof{figure}{Image 0853 avec les clics de la figure~\ref{fig:exemples}, colorisée
-    par B (quatre niveaux) et D (cinq niveaux), entraînés sur les mêmes
-    données.}
+  \captionof{figure}{Image 0853 colorisée par B (quatre niveaux) et D (cinq
+    niveaux), entraînés sur les mêmes données.}
   \label{fig:unet5}
 \end{center}
 
