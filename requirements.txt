@@ -8,3 +8,4 @@ ipympl
 torchmetrics
 python-dotenv
 datasets
+segmentation-models-pytorch

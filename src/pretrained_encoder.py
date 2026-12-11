@@ -49,10 +49,33 @@ class RGBInputDataset(MyDataset):
         return x_rgb, target_ab, x_lab
 
 
-def build_model(device):
+class LabInput(nn.Module):
+    """Entrée 4 canaux de nos UNet (L, ab des clics, masque) -> RGB pour l'encodeur ResNet34.
+
+    Même conversion que RGBInputDataset (le masque est ignoré). Permet d'évaluer le modèle
+    pré-entraîné avec UNet.test et show_model.predict, dans les mêmes conditions que A, B, D.
+    """
+    def __init__(self, model):
+        super().__init__()
+        self.model = model
+
+    def forward(self, x):
+        lab = x[:, :3].detach().cpu().numpy().transpose(0, 2, 3, 1) * np.array([50.0, 110.0, 110.0])
+        lab[..., 0] += 50.0
+        rgb = np.clip(lab2rgb(lab.astype(np.float32), channel_axis=-1), 0.0, 1.0)
+        return self.model(torch.from_numpy(rgb).permute(0, 3, 1, 2).float().to(x.device))
+
+
+def load_lab_input(weights, device="cpu"):
+    model = build_model(device, encoder_weights=None)   # poids ImageNet déjà dans le .pth
+    model.load_state_dict(torch.load(weights, map_location=device))
+    return LabInput(model).to(device)
+
+
+def build_model(device, encoder_weights="imagenet"):
     model = smp.Unet(
         encoder_name="resnet34",
-        encoder_weights="imagenet",
+        encoder_weights=encoder_weights,
         in_channels=3,
         classes=2,
         activation="tanh",
@@ -242,7 +265,15 @@ def main():
         help="Run inference on one image",
     )
     mode.add_argument("--retrain", action="store_true", help="Train and save model parameters")
+    mode.add_argument("--eval", metavar="WEIGHTS", type=str,
+                      help="métriques sur les 100 images de test, mêmes conditions que UNet.test (10 clics auto)")
     args = parser.parse_args()
+
+    if args.eval:   # avant la lecture de data/colored/train, inutile ici
+        from model import UNet
+        device = "cuda" if torch.cuda.is_available() else "cpu"
+        UNet.test(load_lab_input(args.eval, device), device)   # UNet.test n'utilise que self(x), self.to, self.eval
+        return
 
     train_image_paths = np.asarray(sorted(C_TRAIN_PATH_IMAGES.iterdir()))
     train_image_paths = np.concatenate([train_image_paths, sorted(IMAGENET_TRAIN_PATH.iterdir())]) # train with the imagenet images

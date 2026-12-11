@@ -93,7 +93,7 @@ de données :
     qui voit aussi 8000 images ImageNet (section~\ref{subsec:ab}),
   \item un U-Net à cinq niveaux, qui montre qu'agrandir encore le champ
     réceptif n'aide plus à cette résolution (section~\ref{subsec:unet5}),
-  \item l'apport d'un encodeur ResNet34 pré-entraîné
+  \item l'essai d'un encodeur ResNet34 pré-entraîné et gelé
     (section~\ref{subsec:encodeur}),
   \item une interface où l'utilisateur choisit la couleur de chaque clic,
     pour étudier comment elle se propage (section~\ref{subsec:propagation}),
@@ -249,9 +249,8 @@ l'algorithme de Felzenszwalb et Huttenlocher
 et plaçons un clic dans chacune des 10 plus grandes régions, au pixel le plus
 éloigné de son bord. Ce choix imite un utilisateur qui clique au milieu des
 grandes zones de couleur. À l'inférence, l'utilisateur place lui-même ses clics
-sur l'image grise (clic gauche pour ajouter, clic droit pour annuler). Il peut
-choisir la couleur de chaque clic (section~\ref{subsec:propagation}). Sinon,
-elle est lue dans l'image d'origine.
+sur l'image grise. La couleur de chaque clic est soit lue dans l'image
+d'origine, soit choisie par l'utilisateur (section~\ref{subsec:propagation}).
 
 \subsection{Champ réceptif et résolution de travail}
 \label{subsec:rf}
@@ -312,8 +311,9 @@ d'ImageNet~\cite{russakovsky2015imagenet}, ajoutées à l'entraînement
 uniquement. La validation et le test restent les mêmes pour A et B, et seul le
 contenu de l'ensemble d'entraînement les distingue. Le modèle D est entraîné
 comme B, sur DIV2K et ImageNet, avec un U-Net à cinq niveaux. Le modèle C,
-qui utilise un encodeur pré-entraîné, voit les mêmes données, mais son
-entraînement diffère sur plusieurs points (section~\ref{subsec:encodeur}).
+qui utilise un encodeur pré-entraîné, voit les mêmes 8000 images ImageNet,
+mais son entraînement diffère sur plusieurs points
+(section~\ref{subsec:encodeur}).
 UniColor est évalué avec ses poids publiés, sur les mêmes images de test et à
 partir des mêmes positions de clics (section~\ref{subsec:unicolor}).
 
@@ -359,7 +359,7 @@ dénormalisation) et non de l'apprentissage.
     A & DIV2K & 23,47 & 0,925 & 0,159 \\
     B & DIV2K + ImageNet & 25,12 & 0,936 & 0,131 \\
     \midrule
-    C (ResNet34) & DIV2K + ImageNet & \todo{22,09} & \todo{0,924} & \todo{0,127} \\
+    C (ResNet34) & DIV2K + ImageNet & 23,42 & 0,925 & 0,163 \\
     D (5 niveaux) & DIV2K + ImageNet & 24,94 & \textbf{0,937} & 0,134 \\
     UniColor~\cite{huang2022unicolor} & ImageNet (1,28~M) & \textbf{25,13} & 0,902 & \textbf{0,118} \\
     \bottomrule
@@ -481,9 +481,10 @@ images ImageNet apprennent donc surtout à B à tirer parti des clics.
 \label{subsec:propagation}
 
 À l'inférence, l'utilisateur peut choisir la couleur de chaque clic avec un
-sélecteur de couleur au lieu de la lire dans l'image d'origine. La couleur
-choisie est convertie en Lab, et seuls ses canaux $(a, b)$ entrent dans le
-réseau. La luminance reste celle de l'image.
+sélecteur de couleur au lieu de la lire dans l'image d'origine, et la
+prédiction est recalculée à chaque clic. La couleur choisie est convertie en
+Lab, et seuls ses canaux $(a, b)$ entrent dans le réseau. La luminance reste
+celle de l'image.
 
 \begin{figure}[t]
   \centering
@@ -545,22 +546,25 @@ sur ImageNet, suivi d'un décodeur U-Net qui prédit les canaux $(a, b)$.
 L'encodeur attend une image RGB à trois canaux. Nous lui donnons donc l'image
 grise sur laquelle sont peints les clics, convertie en RGB. Le masque disparaît
 de l'entrée, si bien qu'un clic gris ne se distingue plus d'une absence de
-clic. Les poids de l'encodeur sont gelés et seul le décodeur est entraîné,
-avec la même loi de clics et la même perte L1 que nos autres modèles, mais
-avec AdamW à $10^{-3}$, des batchs de 8 et au plus 50 epochs (patience de 10).
-Au test, la couleur des clics est recopiée telle quelle sous chaque clic.
+clic. Le modèle compte 24 millions de paramètres. Les poids de l'encodeur
+sont gelés et seul le décodeur est entraîné, avec la même loi de clics et la
+même perte L1 que nos autres modèles, mais avec AdamW à $10^{-3}$, des batchs
+de 8 et au plus 50 epochs (patience de 10). Il voit les 800 images
+d'entraînement de DIV2K, validation comprise, et les 8000 images ImageNet.
+L'encodeur et le décodeur utilisent la BatchNorm, que nous avions écartée pour
+nos propres modèles (section~\ref{subsec:architecture}). C est évalué
+exactement comme nos autres modèles, avec la même fonction de test.
 
-C obtient le LPIPS le plus bas de nos modèles (0,127), mais aussi le PSNR le
-plus faible (22,09~dB), en dessous de A. Sur l'oiseau (figure~\ref{fig:cu}),
+C obtient 23,42~dB de PSNR, un SSIM de 0,925 et un LPIPS de 0,163, soit le
+niveau de A, et nettement moins bien que B, qui voit presque les mêmes images.
+Ses poids ont de plus été choisis sur les images de test, qui lui servaient de
+validation, ce qui l'avantage plutôt. Sur l'oiseau (figure~\ref{fig:cu}),
 ses couleurs sont pâles. Le rouge des fleurs devient rose, le fond est gris
 sombre au lieu de vert-bleu, et les clics restent visibles sous forme de
 petits points plus saturés que leur entourage. Sur cette image, l'encodeur
 pré-entraîné ne garde pas mieux la couleur dans les objets que B. Un encodeur
 gelé, qui n'a jamais vu de clics de couleur, transmet sans doute mal leur
 information au décodeur.
-\todo{Les métriques de C ont été calculées par un autre script que celles de
-A, B et D : validation sur les images de test, LPIPS sans normalisation des
-entrées. À recalculer avec \texttt{UNet.test} avant de les comparer.}
 
 \subsection{U-Net à cinq niveaux}
 \label{subsec:unet5}
@@ -658,9 +662,9 @@ déduit pas du gris, comme la tête de l'oiseau, ne peut pas être retrouvée.
 Le sélecteur de couleur (section~\ref{subsec:propagation}) rend l'outil
 utilisable sur de vraies photos en noir et blanc, sans image d'origine. Il
 confirme aussi que nos modèles débordent sur les régions voisines de luminance
-proche. L'encodeur ResNet34 gelé (section~\ref{subsec:encodeur}) donne un
-meilleur LPIPS mais un PSNR plus faible et des couleurs pâles, sans mieux
-respecter les contours sur nos exemples. Il faudrait sans doute l'affiner avec
+proche. L'encodeur ResNet34 gelé (section~\ref{subsec:encodeur}) ne fait pas
+mieux que le modèle A et donne des couleurs pâles, sans mieux respecter les
+contours sur nos exemples. Il faudrait sans doute l'affiner avec
 le décodeur et lui donner le masque des clics. Face à UniColor, entraîné sur
 150 fois plus d'images, B obtient le même PSNR mais un LPIPS moins bon, avec
 des couleurs plus ternes.
