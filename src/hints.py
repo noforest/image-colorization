@@ -119,10 +119,9 @@ def get_clicks(image_path, n=10):
 def auto_clicks(image_path, n=10, epsilon=0.0, gaussian=False):
     """
     Renvoie [(y, x), ...] : le centre des n plus grands segments Felzenszwalb de l'image.
-    Epsilon Greedy: avec facteur espilon, on choisis une point random de distribution uniforme
-    Gaussian: si true les points random sont choisi d'une distribution gausienne, si false on suit une distribution uniforme
-    nous avons pas tester l'effet de clics random (independament de la distribution) dans nos testes, c'est pour ça qu'on a laisser epsilon=0.0
-    en valeur par default
+    Epsilon-greedy : avec une probabilité epsilon, on choisit un point au hasard.
+    Gaussian : si True, les points au hasard suivent une loi gaussienne, sinon une loi uniforme.
+    Nous n'avons pas testé l'effet des clics au hasard, c'est pour ça qu'epsilon vaut 0.0 par défaut.
     """
     img = io.imread(image_path)[..., :3]     # segmentation en couleur : en gris, deux couleurs de même luminosité se confondent
     H, W = img.shape[:2]

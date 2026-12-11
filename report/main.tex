@@ -334,13 +334,13 @@ identiques pour tous nos modèles. Les trois métriques ne mesurent pas la même
 chutent pour un décalage de 2 pixels que l'œil ne voit pas. LPIPS compare des
 caractéristiques extraites par un réseau et se rapproche du jugement humain.
 Aucune ne dit si la couleur d'un clic s'arrête au contour de l'objet. Nous
-faisons egalement une inspection visuelle des images générées.
+faisons également une inspection visuelle des images générées.
 
 \paragraph{Vérification du code.}
 Nous faisons apprendre par cœur au réseau trois images entières, avec 10 clics
 fixes et sans validation, pendant 500 itérations. Si le réseau ne les reproduit
 pas presque à l'identique, l'erreur vient du code (conversion Lab, clics,
-dénormalisation,...) et non de l'apprentissage.
+dénormalisation) et non de l'apprentissage.
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \section{Résultats et discussion}
@@ -411,7 +411,7 @@ basse (0,0524).
   \label{fig:exemples}
 \end{figure*}
 
-La figure~\ref{fig:exemples} ci-dessous montre une image du test, un oiseau rouge posé
+La figure~\ref{fig:exemples} montre une image du test, un oiseau rouge posé
 sur une fleur rouge. Avec les clics automatiques, aucun clic ne tombe sur la
 tête de l'oiseau, qui reste d'un gris brun pour les deux modèles. Rien dans le
 niveau de gris ne permet de deviner ce rouge. Le modèle A donne aux feuilles et au fond
@@ -432,11 +432,13 @@ prédisait du brun. Ses couleurs étaient aussi deux fois moins saturées que la
 vérité. La cause était la simulation des clics décrite en
 section~\ref{subsec:clics}. Avec très peu de clics par crop, le réseau
 réduisait mieux sa perte en colorisant seul, et la L1 le poussait vers des
-couleurs mediannes quand il hésitait.
+couleurs médianes quand il hésitait.
 
 Le second venait de la BatchNorm. Lors du test d'apprentissage par cœur sur
 trois images, le réseau les reproduisait presque parfaitement en mode
-entraînement.
+entraînement. En mode évaluation, les couleurs étaient décalées, car la
+BatchNorm utilise des statistiques moyennées sur tout l'entraînement, qui
+ne correspondent à aucune des trois images.
 Avec des batchs de 16 crops variés, l'effet était plus faible et passait pour
 des couleurs un peu ternes. Après le passage à la GroupNorm, le même test rend
 les trois images presque identiques aux originales, en mode évaluation aussi.
