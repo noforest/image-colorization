@@ -62,8 +62,8 @@ quand les régions voisines ont une luminance proche.
 \section{Introduction}
 \label{sec:intro}
 
-La colorisation automatique d'images en niveaux de gris reste un problème
-difficile. Une même intensité peut correspondre à plusieurs couleurs
+La colorisation automatique d'images en niveaux de gris reste un problème de
+prédiction sous-déterminé. Une même intensité peut correspondre à plusieurs couleurs
 plausibles, et le contexte ne suffit pas toujours à choisir la bonne : une
 voiture grise sur une vieille photo a pu être rouge comme bleue. Un modèle
 entièrement automatique tranche à la place de l'utilisateur, et quand il hésite
@@ -87,16 +87,16 @@ de données :
     l'usage réel (section~\ref{subsec:clics}),
   \item une résolution de travail choisie pour que le champ réceptif du réseau
     couvre presque toute l'image (section~\ref{subsec:rf}),
-  \item le diagnostic de deux échecs, un réseau qui ignorait les clics et des
-    couleurs décalées par la BatchNorm (section~\ref{subsec:diagnostic}),
   \item une comparaison entre un modèle entraîné sur DIV2K seul et un modèle
     qui voit aussi 8000 images ImageNet (section~\ref{subsec:ab}),
-  \item un U-Net à cinq niveaux, qui montre qu'agrandir encore le champ
-    réceptif n'aide plus à cette résolution (section~\ref{subsec:unet5}),
-  \item l'essai d'un encodeur ResNet34 pré-entraîné et gelé
-    (section~\ref{subsec:encodeur}),
+  \item le diagnostic de deux échecs, un réseau qui ignorait les clics et des
+    couleurs décalées par la BatchNorm (section~\ref{subsec:diagnostic}),
   \item une interface où l'utilisateur choisit la couleur de chaque clic,
     pour étudier comment elle se propage (section~\ref{subsec:propagation}),
+  \item l'essai d'un encodeur ResNet34 pré-entraîné et gelé
+    (section~\ref{subsec:encodeur}),
+  \item un U-Net à cinq niveaux, qui montre qu'agrandir encore le champ
+    réceptif n'aide plus à cette résolution (section~\ref{subsec:unet5}),
   \item une comparaison avec UniColor~\cite{huang2022unicolor}, méthode de
     l'état de l'art (section~\ref{subsec:unicolor}).
 \end{itemize}
@@ -143,15 +143,15 @@ c'est-à-dire l'image en niveaux de gris, et les canaux $a$ (vert-rouge) et $b$
 que deux canaux à prédire, et la luminance d'origine est réutilisée telle quelle
 dans l'image finale.
 
-L'entrée du réseau a quatre canaux. $X_L \in \R^{H \times W \times 1}$ est la
-luminance. $X_{ab} \in \R^{H \times W \times 2}$ est une carte creuse, nulle
+L'entrée de notre réseau a quatre canaux. $X_L \in [-1, 1]^{H \times W \times 1}$ est la
+luminance. $X_{ab} \in [-1, 1]^{H \times W \times 2}$ est une carte creuse, nulle
 partout sauf sous les clics, où elle contient la couleur indiquée. Le masque
 $X_m \in \{0, 1\}^{H \times W \times 1}$ vaut 1 sous les clics. Il distingue un
 clic de couleur grise, pour lequel $(a, b) = (0, 0)$, d'une absence de clic.
 Chaque clic couvre un carré de $7 \times 7$ pixels de l'image réduite
 (section~\ref{subsec:rf}), qui reçoit la couleur moyenne de la vérité terrain
 sur la même zone, à l'entraînement comme au test.
-La sortie $\hat Y \in \R^{H \times W \times 2}$ est l'estimation des canaux
+La sortie $\hat Y \in [-1, 1]^{H \times W \times 2}$ est l'estimation des canaux
 $ab$ sur toute l'image.
 
 Avant d'entrer dans le réseau, la luminance est ramenée dans $[-1, 1]$ par
@@ -309,11 +309,11 @@ d'ensemble de test. Le modèle A est entraîné sur DIV2K seul. Le modèle B voi
 en plus 8000 images de l'ensemble d'entraînement
 d'ImageNet~\cite{russakovsky2015imagenet}, ajoutées à l'entraînement
 uniquement. La validation et le test restent les mêmes pour A et B, et seul le
-contenu de l'ensemble d'entraînement les distingue. Le modèle D est entraîné
-comme B, sur DIV2K et ImageNet, avec un U-Net à cinq niveaux. Le modèle C,
-qui utilise un encodeur pré-entraîné, voit les mêmes 8000 images ImageNet,
-mais son entraînement diffère sur plusieurs points
+contenu de l'ensemble d'entraînement les distingue.
+Le modèle C, qui utilise un encodeur pré-entraîné, voit les mêmes 8000 images
+ImageNet, mais son entraînement diffère sur plusieurs points
 (section~\ref{subsec:encodeur}).
+Le modèle D est entraîné comme B, sur DIV2K et ImageNet, avec un U-Net à cinq niveaux.
 UniColor est évalué avec ses poids publiés, sur les mêmes images de test et à
 partir des mêmes positions de clics (section~\ref{subsec:unicolor}).
 
@@ -336,14 +336,14 @@ identiques pour tous nos modèles. Les trois métriques ne mesurent pas la même
 (annexe~\ref{app:metriques}). PSNR et SSIM comparent les pixels un à un et
 chutent pour un décalage de 2 pixels que l'œil ne voit pas. LPIPS compare des
 caractéristiques extraites par un réseau et se rapproche du jugement humain.
-Aucune ne dit si la couleur d'un clic s'arrête au contour de l'objet, et nous
-regardons donc aussi les images.
+Aucune ne dit si la couleur d'un clic s'arrête au contour de l'objet. Nous
+faisons egalement une inspection visuelle des images générées.
 
 \paragraph{Vérification du code.}
 Nous faisons apprendre par cœur au réseau trois images entières, avec 10 clics
 fixes et sans validation, pendant 500 itérations. Si le réseau ne les reproduit
 pas presque à l'identique, l'erreur vient du code (conversion Lab, clics,
-dénormalisation) et non de l'apprentissage.
+dénormalisation,...) et non de l'apprentissage.
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \section{Résultats et discussion}
@@ -417,7 +417,7 @@ basse (0,0524).
 La figure~\ref{fig:exemples} montre une image du test, un oiseau rouge posé
 sur une fleur rouge. Avec les clics automatiques, aucun clic ne tombe sur la
 tête de l'oiseau, qui reste d'un gris brun pour les deux modèles. Rien dans le
-niveau de gris ne permet de deviner ce rouge. A donne aux feuilles et au fond
+niveau de gris ne permet de deviner ce rouge. Le modèle A donne aux feuilles et au fond
 une teinte rose-brun, et certains clics ressortent comme de petits points de
 couleur qui ne se propagent pas. B garde le rouge sur les fleurs et donne au
 fond une teinte vert-bleu proche de l'original. Avec des clics placés à la
@@ -435,7 +435,7 @@ prédisait du brun. Ses couleurs étaient aussi deux fois moins saturées que la
 vérité. La cause était la simulation des clics décrite en
 section~\ref{subsec:clics}. Avec très peu de clics par crop, le réseau
 réduisait mieux sa perte en colorisant seul, et la L1 le poussait vers des
-couleurs moyennes quand il hésitait.
+couleurs mediannes quand il hésitait.
 
 Le second venait de la BatchNorm. Lors du test d'apprentissage par cœur sur
 trois images, le réseau les reproduisait presque parfaitement en mode
