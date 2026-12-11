@@ -486,8 +486,7 @@ prédiction est recalculée à chaque clic. La couleur choisie est convertie en
 Lab, et seuls ses canaux $(a, b)$ entrent dans le réseau. La luminance reste
 celle de l'image.
 
-\begin{figure}[t]
-  \centering
+\begin{center}
   \setlength{\tabcolsep}{1pt}
   \newcommand{\prop}[1]{\includegraphics[width=0.325\linewidth]{figures/#1}}
   \begin{tabular}{ccc}
@@ -497,11 +496,11 @@ celle de l'image.
     \prop{prop_rouge_in.png} & \prop{prop_rouge_A.png} & \prop{prop_rouge_B.png} \\
     \multicolumn{3}{c}{(b) clic rouge choisi par l'utilisateur} \\
   \end{tabular}
-  \caption{Image 0850 du test colorisée par A et B à partir d'un seul clic,
+  \captionof{figure}{Image 0850 du test colorisée par A et B à partir d'un seul clic,
     entouré en rouge, posé sur le wagon, d'abord avec sa couleur réelle puis
     avec un rouge imposé.}
   \label{fig:propagation}
-\end{figure}
+\end{center}
 
 Pour voir jusqu'où se diffuse une couleur choisie à la main, nous posons un
 seul clic sur le wagon de l'image 0850 (figure~\ref{fig:propagation}), d'abord
@@ -527,20 +526,6 @@ contours. C'est ce que nous testons ensuite.
 \subsection{Encodeur pré-entraîné}
 \label{subsec:encodeur}
 
-\begin{figure*}[t]
-  \centering
-  \setlength{\tabcolsep}{1.5pt}
-  \newcommand{\cu}[1]{\includegraphics[width=0.235\textwidth,height=0.156\textwidth]{figures/#1}}
-  \begin{tabular}{cccc}
-    Entrée : gris et clics & Modèle B & Modèle C (ResNet34) & UniColor \\
-    \cu{ex_auto_in.png} & \cu{ex_auto_B.png} & \cu{ex_auto_C.png} & \cu{ex_auto_E.png} \\
-  \end{tabular}
-  \caption{Image 0853 colorisée par B, C et UniColor à partir des mêmes 10
-    clics automatiques. UniColor travaille en $256 \times 256$ et sa sortie
-    est remise aux proportions de l'image.}
-  \label{fig:cu}
-\end{figure*}
-
 Le modèle C remplace l'encodeur appris de zéro par un ResNet34 pré-entraîné
 sur ImageNet, suivi d'un décodeur U-Net qui prédit les canaux $(a, b)$.
 L'encodeur attend une image RGB à trois canaux. Nous lui donnons donc l'image
@@ -554,6 +539,21 @@ d'entraînement de DIV2K, validation comprise, et les 8000 images ImageNet.
 L'encodeur et le décodeur utilisent la BatchNorm, que nous avions écartée pour
 nos propres modèles (section~\ref{subsec:architecture}). C est évalué
 exactement comme nos autres modèles, avec la même fonction de test.
+
+\begin{center}
+  \setlength{\tabcolsep}{1pt}
+  \newcommand{\cu}[1]{\includegraphics[width=0.49\linewidth,height=0.326\linewidth]{figures/#1}}
+  \begin{tabular}{cc}
+    Entrée : gris et clics & Modèle B \\
+    \cu{ex_auto_in.png} & \cu{ex_auto_B.png} \\[2pt]
+    Modèle C (ResNet34) & UniColor \\
+    \cu{ex_auto_C.png} & \cu{ex_auto_E.png} \\
+  \end{tabular}
+  \captionof{figure}{Image 0853 colorisée par B, C et UniColor à partir des
+    mêmes 10 clics automatiques. UniColor travaille en $256 \times 256$ et sa
+    sortie est remise aux proportions de l'image.}
+  \label{fig:cu}
+\end{center}
 
 C obtient 23,42~dB de PSNR, un SSIM de 0,925 et un LPIPS de 0,163, soit le
 niveau de A, et nettement moins bien que B, qui voit presque les mêmes images.
@@ -584,8 +584,7 @@ section~\ref{subsec:rf} : sur une image réduite à 256 pixels de côté, le cha
 de 200 pixels du réseau à quatre niveaux couvre déjà presque toute l'image, et
 un champ plus large ne voit pas plus d'informations.
 
-\begin{figure}[h]
-  \centering
+\begin{center}
   \setlength{\tabcolsep}{1pt}
   \newcommand{\ed}[1]{\includegraphics[width=0.325\linewidth]{figures/#1}}
   \begin{tabular}{ccc}
@@ -595,11 +594,11 @@ un champ plus large ne voit pas plus d'informations.
     \ed{ex_user_in.png} & \ed{ex_user_B.png} & \ed{ex_user_D.png} \\
     \multicolumn{3}{c}{(b) clics placés par un utilisateur} \\
   \end{tabular}
-  \caption{Image 0853 avec les clics de la figure~\ref{fig:exemples}, colorisée
+  \captionof{figure}{Image 0853 avec les clics de la figure~\ref{fig:exemples}, colorisée
     par B (quatre niveaux) et D (cinq niveaux), entraînés sur les mêmes
     données.}
   \label{fig:unet5}
-\end{figure}
+\end{center}
 
 La figure~\ref{fig:unet5} montre la même tendance. Avec les clics
 automatiques, D porte le rouge des fleurs plus loin que B, jusque sur la
