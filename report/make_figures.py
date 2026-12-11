@@ -195,6 +195,22 @@ def fig_exemples(image, weights, modes, prefix):
                 im.save(saved / f"{Path(image).stem}_{key}.png")
 
 
+def fig_propagation(image="0850x2.png", click=(300, 400), red=(255, 0, 0)):
+    """Un seul clic sur le wagon, couleur réelle puis rouge imposé, modèles A et B."""
+    import torch
+    from model import UNet
+    from scripts.show_model import predict
+    from hints import rgb_to_ab
+    path = ROOT / "data" / "colored" / "test" / image
+    for name, w in {"A": "5_model_div2k_1203-1937.pt", "B": "6_model_div2k_imagenet_1205-1638.pt"}.items():
+        model = UNet(in_channels=4)
+        model.load_state_dict(torch.load(ROOT / "data" / "model_weights" / w, map_location="cpu"))
+        for mode, colors in (("reel", None), ("rouge", [rgb_to_ab(red)])):
+            inp, pred, _ = predict(model, path, [click], colors)
+            with_circles(to_pil(inp), [click]).save(FIG / f"prop_{mode}_in.png")
+            to_pil(pred).save(FIG / f"prop_{mode}_{name}.png")
+
+
 def fig_panels():
     out = {}
     for name, p in zip(["met_ref", "met_bruit", "met_flou", "met_decal"],
@@ -219,4 +235,5 @@ if __name__ == "__main__":
     fig_exemples("0852x2.png", {"mse": "7_model_div2k_MSE_1206-1626.pt", "l1": "5_model_div2k_1203-1937.pt"},
                  (("auto", True),), prefix="loss")
     fig_exemples("0853x2.png", {"D": "9_model_D_unet_5_couches.pt"}, (("auto", True), ("user", False)), prefix="ex")
+    fig_propagation()
     print("figures écrites dans", FIG)
