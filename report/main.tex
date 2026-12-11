@@ -65,7 +65,7 @@ quand les régions voisines ont une luminance proche.
 La colorisation automatique d'images en niveaux de gris reste un problème
 difficile. Une même intensité peut correspondre à plusieurs couleurs
 plausibles, et le contexte ne suffit pas toujours à choisir la bonne : une
-voiture grise sur une vieille photo a pu être rouge comme bleue. Un modèle
+voiture grise sur une vieille photo peut être rouge comme bleue. Un modèle
 entièrement automatique tranche à la place de l'utilisateur, et quand il hésite
 il produit des couleurs moyennes et ternes~\cite{zhang2016colorful}.
 
@@ -107,7 +107,7 @@ de données :
 
 Zhang \etal~\cite{zhang2016colorful} traitent la colorisation automatique comme
 une classification. Pour chaque pixel, le réseau prédit une distribution sur
-l'espace $ab$ quantifié, ce qui évite les couleurs ternes d'une régression L2
+l'espace $ab$ quantifié, ce qui évite les couleurs ternes d'une perte MSE
 quand plusieurs couleurs sont plausibles.
 
 D'autres méthodes laissent l'utilisateur guider le résultat. Carrillo
@@ -144,7 +144,7 @@ que deux canaux à prédire, et la luminance d'origine est réutilisée telle qu
 dans l'image finale.
 
 L'entrée du réseau a quatre canaux. $X_L \in \R^{H \times W \times 1}$ est la
-luminance. $X_{ab} \in \R^{H \times W \times 2}$ est une carte creuse, nulle
+luminance. $X_{ab} \in \R^{H \times W \times 2}$ est une matrice creuse, nulle
 partout sauf sous les clics, où elle contient la couleur indiquée. Le masque
 $X_m \in \{0, 1\}^{H \times W \times 1}$ vaut 1 sous les clics. Il distingue un
 clic de couleur grise, pour lequel $(a, b) = (0, 0)$, d'une absence de clic.
@@ -164,7 +164,7 @@ les pixels :
   \bigl| \hat Y_{h,w,c} - Y_{h,w,c} \bigr| .
 \end{equation}
 Nous avons aussi essayé l'erreur quadratique. Elle donnait des images presque
-grises (annexe~\ref{app:mse}), comme on l'attend d'une régression L2, qui tend
+grises (annexe~\ref{app:mse}), comme on l'attend d'une perte MSE, qui tend
 vers la moyenne des couleurs plausibles~\cite{zhang2016colorful}. La L1 tend
 vers la médiane. Elle reste terne quand le réseau hésite, mais moins.
 
@@ -173,10 +173,7 @@ vers la médiane. Elle reste terne quand le réseau hésite, mais moins.
 
 \begin{center}
   \includegraphics[width=\linewidth]{unet.png}
-  \captionof{figure}{U-Net à quatre niveaux. Chaque boîte est un bloc de deux
-    convolutions $3 \times 3$ suivies d'une GroupNorm et d'une ReLU, avec son
-    nombre de canaux et la taille de ses cartes pour un crop de
-    $256 \times 256$. Flèches rouges : max pooling $2 \times 2$. Flèches vertes :
+  \captionof{figure}{U-Net à quatre niveaux. Flèches rouges : max pooling $2 \times 2$. Flèches vertes :
     convolution transposée $2 \times 2$. Flèches grises : skip connexions.
     L'entrée a 4 canaux ($L$, $a$ et $b$ des clics, masque) et la sortie 2
     canaux ($a$, $b$, après une tangente hyperbolique).}
@@ -195,7 +192,7 @@ s'arrêter. Une convolution $1 \times 1$ produit les deux canaux de sortie. Le
 modèle compte 31 millions de paramètres. Avec quatre max pooling, les
 dimensions de l'image doivent être des multiples de 16. Au test, nous
 complétons l'image par réflexion jusqu'au multiple de 32 suivant, ce qui
-convient aussi à la variante à cinq niveaux, et retirons ce bord en sortie.
+convient aussi à la variante à cinq niveaux.
 Cette variante ajoute un niveau de 1024 canaux et un goulot de 2048 canaux à
 1/32 de la résolution, pour 124 millions de paramètres
 (section~\ref{subsec:unet5}). Nous testons aussi un encodeur ResNet34
@@ -287,7 +284,7 @@ couvre presque entièrement. Un crop d'entraînement de $256 \times 256$ en
 contient alors les deux tiers, si bien que $n$ clics par crop correspondent à
 peu près à $n$ clics sur l'image entière. Les clics de l'utilisateur sont
 convertis dans les coordonnées de l'image réduite. En sortie, la chrominance
-prédite est ramenée à la taille d'origine par interpolation bilinéaire et
+prédite est ramenée à la taille d'origine et
 recombinée avec la luminance en pleine résolution. La couleur varie lentement
 dans une image et les détails fins sont portés par la luminance, aussi cette
 remontée en résolution se voit très peu.
@@ -414,7 +411,7 @@ basse (0,0524).
   \label{fig:exemples}
 \end{figure*}
 
-La figure~\ref{fig:exemples} montre une image du test, un oiseau rouge posé
+La figure~\ref{fig:exemples} ci-dessous montre une image du test, un oiseau rouge posé
 sur une fleur rouge. Avec les clics automatiques, aucun clic ne tombe sur la
 tête de l'oiseau, qui reste d'un gris brun pour les deux modèles. Rien dans le
 niveau de gris ne permet de deviner ce rouge. A donne aux feuilles et au fond
@@ -439,10 +436,7 @@ couleurs moyennes quand il hésitait.
 
 Le second venait de la BatchNorm. Lors du test d'apprentissage par cœur sur
 trois images, le réseau les reproduisait presque parfaitement en mode
-entraînement. En mode évaluation, les couleurs étaient décalées, avec un
-guépard bleuté et une piscine jaune. La BatchNorm utilise alors des
-statistiques moyennées sur tout l'entraînement, et la moyenne d'une piscine
-bleue, de guépards orange et d'une forêt verte ne ressemble à aucune des trois.
+entraînement.
 Avec des batchs de 16 crops variés, l'effet était plus faible et passait pour
 des couleurs un peu ternes. Après le passage à la GroupNorm, le même test rend
 les trois images presque identiques aux originales, en mode évaluation aussi.
@@ -581,7 +575,7 @@ Sur le test (tableau~\ref{tab:resultats}), D fait un peu moins bien que B, avec
 24,94~dB de PSNR contre 25,12 et un LPIPS de 0,134 contre 0,131. Le SSIM est le
 même aux arrondis près (0,9365 contre 0,9364). Quatre fois plus de paramètres
 n'apportent donc rien ici. C'est ce que laissait prévoir la
-section~\ref{subsec:rf} : sur une image réduite à 256 pixels de côté, le champ
+section~\ref{subsec:rf}. Sur une image réduite à 256 pixels de côté, le champ
 de 200 pixels du réseau à quatre niveaux couvre déjà presque toute l'image, et
 un champ plus large ne voit pas plus d'informations.
 
