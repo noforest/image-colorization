@@ -12,6 +12,35 @@ Le rapport (rapport.pdf) explique la méthode et les résultats. Les slides de l
 soutenance sont dans slides.pdf.
 
 
+## Organisation des fichiers
+
+    README.md                  ce fichier
+    rapport.pdf                rapport (8 pages + annexes)
+    slides.pdf                 slides de la soutenance
+    requirements.txt           dépendances Python
+    clicks/0853x2.json         exemple de clics utilisateur sur l'image de test 0853x2.png
+    data/model_weights/        historiques d'entraînement des modèles B et D (JSON),
+                               les poids sont à télécharger (voir plus bas)
+    src/
+        main.py                point d'entrée: entraînement, test, affichage, interface
+        model.py               U-Net, boucle d'entraînement, test d'overfit, évaluation
+        unet_pieces.py         blocs du U-Net (double conv, descente, remontée)
+        preprocessing.py       dataset: passage en Lab, resize, crops, clics simulés
+        hints.py               clics: carrés de couleur, clics automatiques, lecture/écriture JSON
+        utils.py               chemins, graine aléatoire
+        pretrained_encoder.py  modèle C: U-Net avec encodeur ResNet34 pré-entraîné
+        scripts/
+            show_model.py      prédiction sur une image et affichage des courbes
+            interactive.py     interface Jupyter : clic + choix de la couleur
+            to_lab.py          conversion Lab -> RGB
+            download_data.sh   téléchargement de DIV2K
+            download_imagenet.sh / download_imagenet.py
+                               téléchargement de 10 000 images ImageNet
+    unicolor/
+        unicolor_test.py       évaluation d'UniColor avec nos clics automatiques
+        requirements.txt       dépendances propres à UniColor
+
+
 ## Installation
 
     python -m venv .venv
@@ -82,7 +111,8 @@ terminer. Pour refaire les clics, il suffit de supprimer le JSON.
 
     python src/main.py --load-model data/model_weights/6_model_div2k_imagenet_1205-1638.pt --image data/colored/test/0853x2.png
 
-Sans --load-model, main.py charge le .pt le plus récent de data/model_weights.
+Sans --load-model, main.py charge le dernier .pt de data/model_weights par
+ordre alphabétique (ici le modèle D).
 Le nombre de niveaux du U-Net (4 ou 5) est lu dans les poids.
 
 Interface interactive (choix de la couleur de chaque clic, prédiction mise à
